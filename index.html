@@ -8,12 +8,17 @@
 <style>
   html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;background:#222;color:#222;touch-action:none}
   #c{display:block;width:100%;height:100%;touch-action:none}
-  #panel{position:absolute;top:10px;left:10px;width:270px;background:rgba(255,255,255,.94);border-radius:10px;padding:12px 14px;box-shadow:0 2px 12px rgba(0,0,0,.35);font-size:13px;max-height:calc(100% - 40px);overflow:auto;touch-action:pan-y}
+  #sidebar{position:absolute;top:10px;left:10px;z-index:6;max-height:calc(100vh - 20px);transform:translateX(0);transition:transform .32s ease}
+  #panel{position:relative;width:270px;background:rgba(255,255,255,.94);border-radius:10px;padding:12px 14px;padding-right:52px;box-shadow:0 2px 12px rgba(0,0,0,.35);font-size:13px;max-height:calc(100vh - 20px);overflow:auto;touch-action:pan-y;box-sizing:border-box}
   #panel h1{font-size:15px;margin:0 0 4px}
   #panel h2{font-size:12px;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.04em;color:#666}
   #panel label{display:block;margin:3px 0;cursor:pointer}
   #panel button{margin:2px 2px 2px 0;padding:4px 7px;font-size:12px;border:1px solid #bbb;border-radius:5px;background:#f4f4f4;cursor:pointer}
   #panel button:hover{background:#e6eefc}
+  #panelToggle{position:absolute;top:4px;right:4px;width:44px;height:44px;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:#333;font-size:28px;line-height:1;cursor:pointer;z-index:7;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
+  #panelToggle:hover,#panelToggle:focus{background:#e6eefc;outline:none}
+  body.panel-collapsed #panel{pointer-events:none}
+  body.panel-collapsed #panelToggle{pointer-events:auto;left:100%;right:auto;top:10px;background:rgba(255,255,255,.94);box-shadow:0 2px 12px rgba(0,0,0,.35);border-radius:0 10px 10px 0}
   #info{margin-top:8px;padding:8px;background:#f2f5f8;border-radius:6px;font-size:12px;line-height:1.4}
   #info b.ok{color:#17803d} #info b.bad{color:#b3261e}
   #plan{position:absolute;right:10px;bottom:10px;width:300px;height:380px;background:rgba(255,255,255,.95);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
@@ -23,14 +28,21 @@
   table.fit th{font-weight:600}
   .small{font-size:11px;color:#555}
   @media (max-width: 640px){
-    #panel{width:min(300px, calc(100% - 20px)); max-height:calc(100% - 24px)}
+    #panel{width:min(300px, calc(100% - 20px))}
+    #sidebar{max-height:calc(100vh - 16px)}
+    #panel{max-height:calc(100vh - 16px)}
     #plan{width:140px;height:178px;right:8px;bottom:8px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    #sidebar{transition:none}
   }
 </style>
 <script src="vendor/three-bundle.js"></script>
 </head>
 <body>
+<script>if(innerHeight<500)document.body.classList.add('panel-collapsed');</script>
 <canvas id="c"></canvas>
+<div id="sidebar">
 <div id="panel">
   <h1>Shared basement room – storage options</h1>
   <div class="small">12.68 m² · 2.95 m high · 3.21 × 3.95 m (measured)</div>
@@ -77,6 +89,9 @@
   <div id="fitTable"></div>
   <div class="small" style="margin-top:6px">Width, depth and sink position are measured; some other dimensions are approximate.</div>
 </div>
+<button type="button" id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Hide controls">×</button>
+</div>
+<script>(function(){if(innerHeight<500){document.body.classList.add('panel-collapsed');var s=document.getElementById('sidebar');if(s)s.style.transform='translateX(-100%) translateX(-10px)';}})();</script>
 <canvas id="plan" width="600" height="760"></canvas>
 <div id="hint">Walking through the room — tap or drag to take over</div>
 
@@ -1458,7 +1473,64 @@ window.__set = (o)=>{
   return window.__state;
 };
 
-function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+// ---- control panel collapse (same button: × when open, › tab when closed)
+const PANEL_SHORT_H = 500;
+let panelCollapsed=false, panelShort=null;
+let panelAnim=0;
+function panelTargetX(){ const side=document.getElementById('sidebar'); return panelCollapsed ? -(side.offsetWidth + 10) : 0; }
+function panelCurrentX(){
+  const m=getComputedStyle(document.getElementById('sidebar')).transform;
+  if(!m || m==='none') return 0;
+  const p=m.match(/matrix\(([^)]+)\)/); return p ? parseFloat(p[1].split(',')[4]) : 0;
+}
+function applyPanelTransform(immediate){
+  const side=document.getElementById('sidebar');
+  const to=panelTargetX();
+  if(panelAnim){ cancelAnimationFrame(panelAnim); panelAnim=0; }
+  side.style.transition='none';
+  if(immediate || window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+    side.style.transform='translateX('+to+'px)';
+    return;
+  }
+  const from=panelCurrentX();
+  if(Math.abs(from-to)<0.5){ side.style.transform='translateX('+to+'px)'; return; }
+  const t0=performance.now(), dur=320;
+  const ease=t=>t*t*(3-2*t);
+  (function step(now){
+    const t=Math.min(1,(now-t0)/dur);
+    side.style.transform='translateX('+(from+(to-from)*ease(t))+'px)';
+    if(t<1) panelAnim=requestAnimationFrame(step);
+    else { side.style.transform='translateX('+to+'px)'; panelAnim=0; }
+  })(t0);
+}
+function setPanelCollapsed(on, fromUser){
+  panelCollapsed=!!on;
+  document.body.classList.toggle('panel-collapsed', panelCollapsed);
+  applyPanelTransform(false);
+  const btn=document.getElementById('panelToggle');
+  btn.textContent = panelCollapsed ? '›' : '×';
+  btn.setAttribute('aria-expanded', panelCollapsed ? 'false' : 'true');
+  btn.setAttribute('aria-label', panelCollapsed ? 'Show controls' : 'Hide controls');
+  window.__panel = {collapsed:panelCollapsed, set:v=>setPanelCollapsed(!!v,true), toggle:()=>setPanelCollapsed(!panelCollapsed,true)};
+}
+function syncPanelToViewport(){
+  const short = innerHeight < PANEL_SHORT_H;
+  if(panelShort===null || short!==panelShort){
+    const first = panelShort===null;
+    panelShort=short;
+    setPanelCollapsed(short);
+    if(first) applyPanelTransform(true);
+  }
+}
+(function wirePanelToggle(){
+  const btn=document.getElementById('panelToggle');
+  const stop=ev=>{ ev.stopPropagation(); };
+  btn.addEventListener('pointerdown', ev=>{ ev.stopPropagation(); ev.stopImmediatePropagation(); }, {capture:true});
+  btn.addEventListener('pointerup', stop, {capture:true});
+  btn.addEventListener('click', ev=>{ ev.preventDefault(); ev.stopPropagation(); setPanelCollapsed(!panelCollapsed, true); });
+})();
+
+function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); syncPanelToViewport(); if(!panelAnim) applyPanelTransform(true); }
 addEventListener('resize',resize); resize();
 REC = recommend(); REC_NO_WS = recommendFor(FOS_NO_WS); Object.assign(custom,{w:REC.w/100,d:REC.d/100,h:REC.h/100,stacked:false}); refreshMaxLabels();
 syncGymOptions(); fitTable(); rebuild(); setCam('door');
