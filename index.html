@@ -1,0 +1,1476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shared basement room – storage options</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;background:#222;color:#222;touch-action:none}
+  #c{display:block;width:100%;height:100%;touch-action:none}
+  #panel{position:absolute;top:10px;left:10px;width:270px;background:rgba(255,255,255,.94);border-radius:10px;padding:12px 14px;box-shadow:0 2px 12px rgba(0,0,0,.35);font-size:13px;max-height:calc(100% - 40px);overflow:auto;touch-action:pan-y}
+  #panel h1{font-size:15px;margin:0 0 4px}
+  #panel h2{font-size:12px;margin:12px 0 4px;text-transform:uppercase;letter-spacing:.04em;color:#666}
+  #panel label{display:block;margin:3px 0;cursor:pointer}
+  #panel button{margin:2px 2px 2px 0;padding:4px 7px;font-size:12px;border:1px solid #bbb;border-radius:5px;background:#f4f4f4;cursor:pointer}
+  #panel button:hover{background:#e6eefc}
+  #info{margin-top:8px;padding:8px;background:#f2f5f8;border-radius:6px;font-size:12px;line-height:1.4}
+  #info b.ok{color:#17803d} #info b.bad{color:#b3261e}
+  #plan{position:absolute;right:10px;bottom:10px;width:300px;height:380px;background:rgba(255,255,255,.95);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.35)}
+  #hint{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;padding:6px 12px;border-radius:6px;font-size:12px;display:none}
+  table.fit{border-collapse:collapse;width:100%;margin-top:4px}
+  table.fit td,table.fit th{border:1px solid #ccd;padding:2px 3px;text-align:center;font-size:10px}
+  table.fit th{font-weight:600}
+  .small{font-size:11px;color:#555}
+  @media (max-width: 640px){
+    #panel{width:min(300px, calc(100% - 20px)); max-height:calc(100% - 24px)}
+    #plan{width:140px;height:178px;right:8px;bottom:8px}
+  }
+</style>
+<script src="vendor/three-bundle.js"></script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="panel">
+  <h1>Shared basement room – storage options</h1>
+  <div class="small">12.68 m² · 2.95 m high · 3.21 × 3.95 m (measured)</div>
+  <h2>Scenario</h2>
+  <label><input type="radio" name="sc" value="0"> Empty room</label>
+  <label><input type="radio" name="sc" value="1" checked> Option 1 – Custom-built cupboards</label>
+  <label><input type="radio" name="sc" value="3"> Option 2 – Off-the-shelf unit (e.g. GURSKEN)</label>
+  <label><input type="radio" name="sc" value="2"> Custom-size unit (max dimensions explorer)</label>
+  <div id="customBox" style="margin:2px 0 4px 20px;padding:6px;background:#f6f6f2;border-radius:6px">
+    <div style="display:grid;grid-template-columns:62px 64px 1fr;gap:3px 6px;align-items:center;font-size:12px">
+      <span>Width</span><input id="cw" type="number" step="1" min="20" style="width:56px"><span class="small" id="cwMax"></span>
+      <span>Depth</span><input id="cd" type="number" step="1" min="20" style="width:56px"><span class="small" id="cdMax"></span>
+      <span>Height</span><input id="ch" type="number" step="1" min="30" style="width:56px"><span class="small" id="chMax"></span>
+    </div>
+    <label style="font-size:12px"><input type="checkbox" id="stacked"> Double-layer stacked (2 units per slot, +8 cm spacers/feet)</label>
+    <div id="customErr" style="display:none;color:#b3261e;font-size:12px;font-weight:600;margin-top:3px"></div>
+    <div class="small">cm. Maxima shown are for the other two values as entered; laundry assumed present. The door opens outward.</div>
+  </div>
+  <h2>Fit-out</h2>
+  <label><input type="radio" name="fitout" value="laundry"> Laundry</label>
+  <label><input type="radio" name="fitout" value="gym"> Gym</label>
+  <div id="gymBox" style="display:none;margin:2px 0 4px 20px;padding:6px;background:#f3f4f1;border-radius:6px">
+    <select id="gymSet" style="width:100%;font-size:12px;padding:3px"></select>
+    <div class="small" style="margin-top:4px">Black rubber flooring over the whole floor. Only combinations that actually fit are listed.</div>
+  </div>
+  <label><input type="radio" name="fitout" value="workshop"> Workshop</label>
+  <label><input type="radio" name="fitout" value="none" checked> None</label>
+  <div class="small">Only one of Laundry, Gym or Workshop can be shown at a time (they share the same floor). The door opens outward into the corridor and is closed by default.</div>
+  <h2>Options</h2>
+  <label><input type="checkbox" id="zones"> Show clearance zones</label>
+  <label><input type="checkbox" id="ceil" checked> Show ceiling</label>
+  <h2>Camera</h2>
+  <div>
+    <button data-cam="door">Doorway</button>
+    <button data-cam="plan">Overhead plan</button>
+    <button data-cam="bl">Corner (sink, back-left)</button>
+    <button data-cam="fr">Corner (front-right)</button>
+    <button data-cam="br">Corner (back-right)</button>
+    <button id="walk">Walk through</button>
+  </div>
+  <div class="small">Drag to look around; pinch or two-finger drag to zoom and pan. <b>Walk through</b> is a short guided visit from the corridor (about 20 s). Tap or drag to take over at any time.</div>
+  <div id="info"></div>
+  <h2>Fit summary (all states)</h2>
+  <div id="fitTable"></div>
+  <div class="small" style="margin-top:6px">Width, depth and sink position are measured; some other dimensions are approximate.</div>
+</div>
+<canvas id="plan" width="600" height="760"></canvas>
+<div id="hint">Walking through the room — tap or drag to take over</div>
+
+<script>
+const OrbitControls = window.OrbitControls;
+
+// ------------------------------------------------------------------
+// ROOM DATA (room coordinates, metres)
+//   origin = floor corner where the BACK wall (plumbing wall) meets the LEFT wall
+//   x: along back wall, left wall (x=0) -> right wall (x=W)
+//   y: away from back wall towards front/door wall (y=D)
+//   z: up.   three.js mapping: (x, z, y)
+// ------------------------------------------------------------------
+const W = 3.21, D = 3.95, H = 2.95;   // measured: width 321 cm, depth 95+70+230 = 395 cm
+// SINK POSITION — single place to change. Distance (m) from the back wall to the sink's back edge,
+// and bowl length along the left wall. Measured: back edge 95 cm, bowl 70 cm (door-side edge 165 cm,
+// 230 cm from the door wall). Trap and sink waste stay relative to the bowl.
+const SINK_BACK_EDGE = 0.95, SINK_LEN = 0.70;
+const T = v => new THREE.Vector3(v[0], v[2], v[1]);
+
+const P = {
+  door:   { x0: 0.08, x1: 1.03, leaf: 0.85, h: 2.05, hingeX: 0.12 },   // on front wall, frame outer x0..x1
+  sw:     { x: 1.12, z: 1.15 },                                        // light switch, front wall
+  drain:  { x: 1.35, y: 1.95, s: 0.15 },
+  sink:   { y0: SINK_BACK_EDGE, y1: SINK_BACK_EDGE+SINK_LEN, d: 0.40, rim: 0.85 },                  // utility sink; measured back edge 0.95 m, length 0.70 m (y 0.95–1.65)
+  sml:    { r: 0.055, off: 0.085, yC: 1.60, yB: 1.38, yA: 1.15, zA: 1.95, zB: 2.20, zRun: 2.78,
+            end: [1.95, 2.25] },                                      // red SML drain pipes (right wall)
+  bDrops: [0.95, 1.89],  siphons: [1.21, 2.15], sockets: [1.37, 2.26], // back wall hookups
+  beamB:  { d: 0.30, h: 0.22 }, beamR: { d: 0.25, h: 0.22, y1: 1.10 },
+  washers:[[1.00,1.60],[1.62,2.22]], wDepth: 0.60, wH: 0.85,
+  worktop:{ x0: 0.42, x1: 0.98, d: 0.60, z: 0.90 },
+  wallCab:{ x0: 0.30, x1: 0.90, d: 0.35, z0: 1.55, z1: 2.10 },
+  light:  { x: 1.50, y0: 1.65, y1: 3.15 },
+  // workbench 150×60 cm; chest moves to the alcove when the back-right is free, otherwise into the work zone
+
+};
+
+// ------------------------------------------------------------------
+// OBSTACLES for fit checks (axis-aligned boxes in room coords)
+// ------------------------------------------------------------------
+function workshopPieces(sc){
+  const bench={ x0:1.00, x1:2.50, y0:0.12, y1:0.72, z:0.90 };
+  // Professional / empty: chest in the back-right alcove (y < 1.05). Custom / GURSKEN: leave that bay for the 8th unit and tuck the chest into the work zone.
+  const chest = (sc===1||sc===0)
+    ? { x0:W-0.39, x1:W-0.02, y0:0.12, y1:0.56, z:0.72 }
+    : { x0:2.00, x1:2.44, y0:0.80, y1:1.24, z:0.72 };
+  return {bench, chest};
+}
+function box(name, x0,x1,y0,y1,z0,z1, kind='solid') { return {name,x0,x1,y0,y1,z0,z1,kind}; }
+function obstacles(st) {
+  const o = [];
+  const R = W, s = P.sml;
+  // red SML pipes on right wall
+  o.push(box('SML drain stack (to floor)', R-0.15,R, s.yC-s.r,s.yC+s.r, 0,H));
+  o.push(box('SML stack floor bend', R-0.26,R, s.yC-0.10,s.yC+0.10, 0,0.22));
+  o.push(box('SML branch A elbow', R-0.15,R, s.yA-s.r,s.yC, s.zA-s.r,H));
+  o.push(box('SML branch B elbow', R-0.15,R, s.yB-s.r,s.yC, s.zB-s.r,H));
+  // left wall sink + supply drops + waste run back to the back-wall soil pipe
+  const sk = P.sink, skMid = (sk.y0+sk.y1)/2;
+  o.push(box('utility sink', 0,sk.d, sk.y0,sk.y1, 0.0,0.92));
+  o.push(box('sink supply drops', 0,0.10, sk.y1-0.21,sk.y1-0.07, 1.0,H));
+  o.push(box('sink supply run (high, left wall)', 0,0.14, 0.32,sk.y1-0.07, H-P.beamB.h-0.10,H));
+  o.push(box('sink waste along left wall', 0,0.12, 0,sk.y1+0.06, 0,0.16));
+  // back wall plumbing
+  o.push(box('waste pipe along back wall', 0,2.25, 0,0.11, 0,0.13));
+  P.siphons.forEach((x,i)=>o.push(box('washer siphon '+(i+1), x-0.05,x+0.05, 0,0.15, 0,0.50)));
+  P.bDrops.forEach((x,i)=>o.push(box('washer tap drop '+(i+1), x-0.04,x+0.04, 0,0.11, 0.98,H)));
+  P.sockets.forEach((x,i)=>o.push(box('socket '+(i+1), x-0.05,x+0.05, 0,0.05, 0.98,1.10)));
+  // high-level pipework (matters for tall units)
+  { const xw=W-s.off, zr=s.zRun, ex0=s.end[0], ey0=s.end[1];
+    const dx=ex0-xw, dy=ey0-s.yB, L=Math.hypot(dx,dy), ux=dx/L, uy=dy/L, px=-uy, py=ux;
+    o.push(box('SML bends at wall top', W-0.38,W, s.yA-0.12,s.yC+0.12, zr-0.12-s.r-0.03,H));
+    [[s.yA,0.16],[s.yB,0],[s.yC,-0.16]].forEach(([yw,off])=>{
+      const ex=ex0+px*off*1.2, ey=ey0+py*off*1.2, tx=xw-0.25, ty=yw+(ey-yw)*0.12;
+      for(let t=0;t<=1.0001;t+=0.1){ const x=tx+(ex-tx)*t, y=ty+(ey-ty)*t; o.push(box('SML ceiling run', x-0.09,x+0.09, y-0.09,y+0.09, zr-s.r-0.03,H)); } }); }
+  o.push(box('white manifold (ceiling)', W-1.42,W, 0.30,0.94, 2.50,H));
+  o.push(box('grey supply along back beam', 0.05,W-1.25, 0.30,0.42, H-P.beamB.h-0.10,H));
+  o.push(box('grey pipe along front wall', 0,W, D-0.11,D, H-0.33-0.045,H-0.33+0.045));
+  o.push(box('LED batten', P.light.x-0.04,P.light.x+0.04, P.light.y0,P.light.y1, H-0.05,H));
+  // beams
+  o.push(box('beam (back)', 0,W, 0,P.beamB.d, H-P.beamB.h,H));
+  o.push(box('beam (right)', W-P.beamR.d,W, 0,P.beamR.y1, H-P.beamR.h,H));
+  // door + switch
+  o.push(box('door frame', P.door.x0,P.door.x1, D-0.06,D, 0,P.door.h+0.05));
+  o.push(box('light switch access', P.sw.x-0.07,P.sw.x+0.07, D-0.50,D, 0.9,1.45,'keep'));
+  // Door opens outward into the corridor, so only a short approach strip is kept clear inside.
+  o.push(box('door approach', P.door.x0,P.door.x1, D-0.60,D, 0,2.1,'keep'));
+  o.push(box('floor drain', P.drain.x-0.12,P.drain.x+0.12, P.drain.y-0.12,P.drain.y+0.12, 0,0.03,'keep'));
+  o.push(box('sink access', sk.d, sk.d+0.60, sk.y0-0.05, sk.y1+0.05, 0,2.0,'keep'));
+  if (st.machines || st.fitout==='laundry') {
+    P.washers.forEach((w,i)=>o.push(box('washer '+(i+1), w[0],w[1], 0.04,0.04+P.wDepth, 0,P.wH)));
+    o.push(box('washer loading space', P.washers[0][0],P.washers[1][1], 0.64,1.30, 0,2.0,'keep'));
+    o.push(box('worktop + hamper', P.worktop.x0,P.worktop.x1, 0,P.worktop.d, 0,P.worktop.z));
+    o.push(box('wall cabinet', P.wallCab.x0,P.wallCab.x1, 0,P.wallCab.d, P.wallCab.z0,P.wallCab.z1));
+    o.push(box('worktop access', P.worktop.x0,P.worktop.x1, 0.60,1.20, 0,2.0,'keep'));
+  }
+  if (st.fitout==='workshop') {
+    const {bench:b, chest:c}=workshopPieces(st.sc);
+    o.push(box('workbench', b.x0,b.x1,b.y0,b.y1,0,b.z));
+    o.push(box('tool chest', c.x0,c.x1,c.y0,c.y1,0,c.z));
+    o.push(box('workbench access', b.x0,Math.min(b.x1,c.x0-0.01),b.y1,b.y1+0.80,0,2.0,'keep'));
+  }
+  return o;
+}
+const hit = (a,b,eps=0) => a.x0 < b.x1-eps && a.x1 > b.x0+eps && a.y0 < b.y1-eps && a.y1 > b.y0+eps && a.z0 < b.z1-eps && a.z1 > b.z0+eps;
+
+// ------------------------------------------------------------------
+// WARDROBE PLACEMENT SOLVER
+// ------------------------------------------------------------------
+const STACK_EXTRA = 0.08;     // total extra height for spacers/feet when two units are stacked
+const CUSTOM_FRONT = 0.45;    // clear access strip in front of a custom unit (door swing + standing)
+const custom = { w:0.60, d:0.50, h:1.80, stacked:false };   // overwritten with computed maxima at load
+function customModel(c=custom){ const slot = c.stacked ? 2*c.h+STACK_EXTRA : c.h;
+  return { name:'Custom unit', w:c.w, d:c.d, h:slot, unitH:c.h, stacked:c.stacked, front:CUSTOM_FRONT, doors:2, custom:true }; }
+const MODELS = {
+  3: { name:'Off-the-shelf unit (e.g. GURSKEN)', w:0.494, d:0.55, h:1.857, front:0.40, doors:0 },
+};
+const WALLGAP = 0.02, UNITGAP = 0.01, STEP = 0.01;
+const TOP_CLEAR = 0.05;       // free space kept above every unit (assembly / tilt-up, no contact with pipes)
+function unitBoxes(m, wall, s) {           // s = start coordinate along the wall
+  let b, f;
+  if (wall==='R') { b = box('',W-WALLGAP-m.d,W-WALLGAP, s,s+m.w, 0,m.h); f = box('',b.x0-m.front,b.x0, s,s+m.w, 0,2.0); }
+  if (wall==='L') { b = box('',WALLGAP,WALLGAP+m.d, s,s+m.w, 0,m.h); f = box('',b.x1,b.x1+m.front, s,s+m.w, 0,2.0); }
+  if (wall==='F') { b = box('',s,s+m.w, D-WALLGAP-m.d,D-WALLGAP, 0,m.h); f = box('',s,s+m.w, b.y0-m.front,b.y0, 0,2.0); }
+  if (wall==='B') { b = box('',s,s+m.w, WALLGAP,WALLGAP+m.d, 0,m.h); f = box('',s,s+m.w, b.y1,b.y1+m.front, 0,2.0); }
+  return {b,f,wall,s};
+}
+function firstBlock(u, obs, placed) {
+  const g = UNITGAP/2;
+  const bb = {...u.b, x0:u.b.x0-g, x1:u.b.x1+g, y0:u.b.y0-g, y1:u.b.y1+g, z1:u.b.z1+TOP_CLEAR};
+  if (bb.z1 > H+1e-9) return 'ceiling (incl. 5 cm tilt-up clearance)';
+  for (const o of obs) if (hit(bb,o)) return o.name;
+  for (const o of obs) if (o.kind==='solid' && hit(u.f,o,0.001)) return o.name+' (blocks access)';
+  for (const p of placed) { if (hit(bb,p.b)) return 'another wardrobe'; if (hit(u.f,p.b,0.001) || hit(p.f,u.b,0.001)) return 'another wardrobe (access)'; }
+  return null;
+}
+function packRail(m, wall, dir, obs, placed, cap) {
+  const len = (wall==='R'||wall==='L') ? D : W;
+  const blocks = {};
+  if (dir>0) { for (let s=0; s+m.w<=len+1e-9 && placed.length<cap; s+=STEP) { const u=unitBoxes(m,wall,s); const r=firstBlock(u,obs,placed); if(!r){placed.push(u); s+=m.w+UNITGAP-STEP;} else blocks[r]=(blocks[r]||0)+1; } }
+  else { for (let s=len-m.w; s>=-1e-9 && placed.length<cap; s-=STEP) { const u=unitBoxes(m,wall,s); const r=firstBlock(u,obs,placed); if(!r){placed.push(u); s-=m.w+UNITGAP-STEP;} else blocks[r]=(blocks[r]||0)+1; } }
+  return blocks;
+}
+function perms(a){ if(a.length<=1) return [a]; const r=[]; a.forEach((x,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).forEach(p=>r.push([x,...p]))); return r; }
+const PERMS = perms(['R','F','L','B']);
+// quick feasibility: can `need` units of model m be placed? (early exit)
+function canFit(m, st, need=8){
+  const obs = obstacles(st);
+  for (const order of PERMS) for (let mask=0; mask<16; mask++) {
+    const placed=[]; for (let i=0;i<4;i++){ packRail(m,order[i],(mask>>i)&1?-1:1,obs,placed,need); if(placed.length>=need) return true; }
+  }
+  return false;
+}
+function solve(modelOrId, st, cap=8) {
+  const m = typeof modelOrId==='object' ? modelOrId : MODELS[modelOrId], obs = obstacles(st);
+  let best = null;
+  for (const order of PERMS) for (let mask=0; mask<16; mask++) {
+    const placed = []; const blocks = {};
+    order.forEach((wall,i)=>{ const b=packRail(m,wall,(mask>>i)&1?-1:1,obs,placed,99); for(const k in b) blocks[k]=(blocks[k]||0)+b[k]; });
+    // score: count, then fewer units near machines (B wall) -> prefer
+    const score = placed.length*100 - placed.filter(p=>p.wall==='B').length;
+    if (!best || score > best.score) best = {score, placed, blocks, order};
+  }
+  const maxFit = best.placed.length;
+  const shown = best.placed.slice(0, cap);
+  // main limiting reasons = obstacles that blocked most candidate slots
+  const reasons = Object.entries(best.blocks).sort((a,b)=>b[1]-a[1]).map(e=>e[0].replace(/ \(blocks access\)/,' (access)'));
+  const uniq = [...new Set(reasons)].slice(0,6);
+  return { model:m, maxFit, shown, reasons:uniq };
+}
+
+// ------------------------------------------------------------------
+// THREE.JS SCENE
+// ------------------------------------------------------------------
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, preserveDrawingBuffer:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x1d1f22);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.03, 60);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true; controls.dampingFactor = 0.08;
+controls.enablePan = true; controls.screenSpacePanning = true;
+controls.enableKeys = false; controls.rotateSpeed = 0.65;
+controls.minDistance = 0.25; controls.maxDistance = 16;
+controls.maxPolarAngle = Math.PI/2 - 0.04;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+
+// ---- procedural textures
+function canvasTex(w,h,draw,rep=[1,1]) { const c=document.createElement('canvas'); c.width=w;c.height=h; draw(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rep[0],rep[1]); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; return t; }
+let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+function speckle(g,w,h,n,cols,rmax){ for(let i=0;i<n;i++){ g.fillStyle=cols[(rnd()*cols.length)|0]; const r=rnd()*rmax; g.fillRect(rnd()*w,rnd()*h,r+0.6,r+0.6);} }
+// floor: grey stone-look porcelain, 60 x 120 cm tiles (texture = 1.2 x 1.2 m)
+const floorTex = canvasTex(1024,1024,(g,w,h)=>{
+  g.fillStyle='#84827d'; g.fillRect(0,0,w,h);
+  for(let k=0;k<2;k++){ const grd=g.createLinearGradient(k*w/2,0,k*w/2+w/2,h); grd.addColorStop(0,'rgba(255,255,255,0.05)'); grd.addColorStop(1,'rgba(0,0,0,0.05)'); g.fillStyle=grd; g.fillRect(k*w/2,0,w/2,h);}
+  speckle(g,w,h,26000,['#9c9a95','#83817c','#a3a19b','#7b7974'],1.6);
+  for(let i=0;i<40;i++){ g.strokeStyle='rgba(235,235,230,0.10)'; g.lineWidth=1; g.beginPath(); let x=rnd()*w,y=rnd()*h; g.moveTo(x,y); for(let j=0;j<6;j++){x+=rnd()*60-30;y+=rnd()*60-30;g.lineTo(x,y);} g.stroke(); }
+  g.fillStyle='#6d6b67'; g.fillRect(0,0,w,3); g.fillRect(0,0,3,h); g.fillRect(w/2-1,0,3,h);
+},[W/1.2, D/1.2]);
+// walls: white painted concrete, faint blotches and pores
+const wallTex = canvasTex(1024,1024,(g,w,h)=>{
+  g.fillStyle='#eeede9'; g.fillRect(0,0,w,h);
+  for(let i=0;i<60;i++){ const x=rnd()*w,y=rnd()*h,r=40+rnd()*160; const grd=g.createRadialGradient(x,y,0,x,y,r); grd.addColorStop(0,'rgba(200,198,190,0.10)'); grd.addColorStop(1,'rgba(200,198,190,0)'); g.fillStyle=grd; g.fillRect(x-r,y-r,2*r,2*r);}
+  speckle(g,w,h,900,['#b9b6ae','#c9c6bf','#a8a59e'],1.8);
+},[1.5,1.5]);
+// ceiling: grey wood-wool acoustic panels, ~0.6 x 1.2 m
+const ceilTex = canvasTex(1024,1024,(g,w,h)=>{
+  g.fillStyle='#9d9c98'; g.fillRect(0,0,w,h);
+  speckle(g,w,h,60000,['#b8b7b2','#7d7c78','#c8c7c2','#8e8d89','#a9a8a3'],2.2);
+  g.fillStyle='rgba(60,60,58,0.55)'; g.fillRect(0,0,w,4); g.fillRect(0,h/2,w,4); g.fillRect(0,0,4,h);
+},[W/1.2, D/1.2]);
+const skirtTex = canvasTex(256,32,(g,w,h)=>{ g.fillStyle='#86847f'; g.fillRect(0,0,w,h); speckle(g,w,h,800,['#94928d','#7a7873'],1); },[4,1]);
+
+const M = {
+  wall: new THREE.MeshStandardMaterial({ map:wallTex, roughness:0.95 }),
+  floor: new THREE.MeshStandardMaterial({ map:floorTex, roughness:0.75, metalness:0.0 }),
+  ceil: new THREE.MeshStandardMaterial({ map:ceilTex, roughness:1 }),
+  skirt: new THREE.MeshStandardMaterial({ map:skirtTex, roughness:0.8 }),
+  sml: new THREE.MeshStandardMaterial({ color:0x5a1f19, roughness:0.5, metalness:0.1 }),
+  clamp: new THREE.MeshStandardMaterial({ color:0xc9ccd0, roughness:0.25, metalness:0.9 }),
+  grey: new THREE.MeshStandardMaterial({ color:0xb9bcbf, roughness:0.6 }),
+  whitePipe: new THREE.MeshStandardMaterial({ color:0xe9e9e6, roughness:0.7 }),
+  black: new THREE.MeshStandardMaterial({ color:0x1d1d1f, roughness:0.5 }),
+  door: new THREE.MeshStandardMaterial({ color:0x8f9499, roughness:0.45, metalness:0.3 }),
+  steel: new THREE.MeshStandardMaterial({ color:0xb4b8bc, roughness:0.3, metalness:0.85 }),
+  sink: new THREE.MeshStandardMaterial({ color:0x8c8f92, roughness:0.5 }),
+  lam: new THREE.MeshStandardMaterial({ color:0xf6f6f3, roughness:0.55 }),
+  lamEdge: new THREE.MeshStandardMaterial({ color:0xe2e2de, roughness:0.6 }),
+  wood: new THREE.MeshStandardMaterial({ color:0xb98c5a, roughness:0.6 }),
+  led: new THREE.MeshStandardMaterial({ color:0xffffff, emissive:0xfff6e6, emissiveIntensity:2.2 }),
+  red: new THREE.MeshStandardMaterial({ color:0xc0392b, roughness:0.5 }),
+  green: new THREE.MeshStandardMaterial({ color:0x1e8a4c, roughness:0.5 }),
+  blue: new THREE.MeshStandardMaterial({ color:0x2860b8, roughness:0.5 }),
+  orange: new THREE.MeshStandardMaterial({ color:0xe0702a, roughness:0.5 }),
+  washer: new THREE.MeshStandardMaterial({ color:0xf8f8f8, roughness:0.35 }),
+  glass: new THREE.MeshStandardMaterial({ color:0x2a2f36, roughness:0.1, metalness:0.4, transparent:true, opacity:0.85 }),
+  fabric: new THREE.MeshStandardMaterial({ color:0xcbbfa8, roughness:1 }),
+  zoneKeep: new THREE.MeshBasicMaterial({ color:0xffa000, transparent:true, opacity:0.22, depthWrite:false }),
+  zoneFront: new THREE.MeshBasicMaterial({ color:0x2e7dd7, transparent:true, opacity:0.18, depthWrite:false }),
+  rubber: new THREE.MeshStandardMaterial({ map: canvasTex(512,512,(g,w,h)=>{
+    g.fillStyle='#1a1a1c'; g.fillRect(0,0,w,h);
+    for(let i=0;i<18000;i++){ g.fillStyle=['#2a2a2c','#3a3a38','#5a4030','#2c3a4a','#444'][(rnd()*5)|0]; g.fillRect(rnd()*w,rnd()*h,1.4,1.4); }
+    g.strokeStyle='rgba(0,0,0,0.35)'; g.lineWidth=2; for(let i=0;i<4;i++){ g.strokeRect(i*w/2,0,w/2,h/2); g.strokeRect(0,i*h/2,w,h/2); }
+  },[W/0.6,D/0.6]), roughness:0.95 }),
+  matBlue: new THREE.MeshStandardMaterial({ color:0x2a5fd6, roughness:0.85 }),
+  bikeBlk: new THREE.MeshStandardMaterial({ color:0x1a1a1a, roughness:0.4, metalness:0.3 }),
+  bikeRed: new THREE.MeshStandardMaterial({ color:0xb41c2b, roughness:0.4 }),
+  tmBlk:   new THREE.MeshStandardMaterial({ color:0x161616, roughness:0.45 }),
+  tmDeck:  new THREE.MeshStandardMaterial({ color:0x2a2a2a, roughness:0.8 }),
+  peg:     new THREE.MeshStandardMaterial({ color:0xc4a574, roughness:0.7 }),
+  stool:   new THREE.MeshStandardMaterial({ color:0x3a3a3a, roughness:0.5 }),
+  towel:   new THREE.MeshStandardMaterial({ color:0xf2f0ea, roughness:0.95 }),
+
+};
+
+// helpers (room coords)
+function addBox(parent, x0,x1,y0,y1,z0,z1, mat, opts={}) {
+  const g = new THREE.BoxGeometry(x1-x0, z1-z0, y1-y0);
+  const m = new THREE.Mesh(g, mat); m.position.set((x0+x1)/2,(z0+z1)/2,(y0+y1)/2);
+  m.castShadow = opts.cast!==false; m.receiveShadow = true; parent.add(m); return m;
+}
+function addCyl(parent, a, b, r, mat, seg=20) {   // a,b room coords [x,y,z]
+  const A=T(a), B=T(b), len=A.distanceTo(B);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,seg), mat);
+  m.position.copy(A).add(B).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), B.clone().sub(A).normalize());
+  m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
+}
+function addTube(parent, pts, r, mat, bend=0.12, clampMat=null, clampEvery=0.55) { // polyline with rounded corners
+  const P3 = pts.map(T); const path = new THREE.CurvePath();
+  let prev = P3[0];
+  for (let i=1;i<P3.length;i++){
+    const cur=P3[i];
+    if (i<P3.length-1){
+      const nxt=P3[i+1];
+      const d1=cur.clone().sub(prev).normalize(), d2=nxt.clone().sub(cur).normalize();
+      const b1=cur.clone().sub(d1.clone().multiplyScalar(Math.min(bend, cur.distanceTo(prev)/2)));
+      const b2=cur.clone().add(d2.clone().multiplyScalar(Math.min(bend, nxt.distanceTo(cur)/2)));
+      path.add(new THREE.LineCurve3(prev,b1)); path.add(new THREE.QuadraticBezierCurve3(b1,cur,b2)); prev=b2;
+    } else path.add(new THREE.LineCurve3(prev,cur));
+  }
+  const L = path.getLength();
+  const m = new THREE.Mesh(new THREE.TubeGeometry(path, Math.max(24,Math.round(L*40)), r, 18, false), mat);
+  m.castShadow=true; m.receiveShadow=true; parent.add(m);
+  if (clampMat) { for (let s=0.12; s<L-0.05; s+=clampEvery){ const p=path.getPointAt(s/L), t=path.getTangentAt(s/L); const c=new THREE.Mesh(new THREE.CylinderGeometry(r*1.12,r*1.12,0.035,18),clampMat); c.position.copy(p); c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),t); parent.add(c);} }
+  return m;
+}
+
+// ---- room shell
+const shell = new THREE.Group(); scene.add(shell);
+const ceilingGroup = new THREE.Group(); scene.add(ceilingGroup);
+{
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(W,D), M.floor); fl.rotation.x=-Math.PI/2; fl.position.set(W/2,0,D/2); fl.receiveShadow=true; shell.add(fl);
+  const ce = new THREE.Mesh(new THREE.PlaneGeometry(W,D), M.ceil); ce.rotation.x=Math.PI/2; ce.position.set(W/2,H,D/2); ce.receiveShadow=true; ceilingGroup.add(ce);
+  const wt=0.12;
+  // back (y<0), front (y>D) with door opening, left (x<0), right (x>W)
+  addBox(shell,-wt,W+wt,-wt,0,0,H,M.wall);
+  addBox(shell,-wt,0,-wt,D+wt,0,H,M.wall);
+  addBox(shell,W,W+wt,-wt,D+wt,0,H,M.wall);
+  const dx0=P.door.x0+0.05, dx1=P.door.x1-0.05, dz=P.door.h;
+  addBox(shell,-wt,dx0,D,D+wt,0,H,M.wall); addBox(shell,dx1,W+wt,D,D+wt,0,H,M.wall); addBox(shell,dx0,dx1,D,D+wt,dz,H,M.wall);
+  // skirting (6 cm tile skirting)
+  const sk=0.06, st=0.008;
+  addBox(shell,0,W,0,st,0,sk,M.skirt,{cast:false}); addBox(shell,0,st,0,D,0,sk,M.skirt,{cast:false}); addBox(shell,W-st,W,0,D,0,sk,M.skirt,{cast:false});
+  addBox(shell,0,P.door.x0,D-st,D,0,sk,M.skirt,{cast:false}); addBox(shell,P.door.x1,W,D-st,D,0,sk,M.skirt,{cast:false});
+  // concrete downstand beams
+  addBox(ceilingGroup,0,W,0,P.beamB.d,H-P.beamB.h,H,M.wall);
+  addBox(ceilingGroup,W-P.beamR.d,W,0,P.beamR.y1,H-P.beamR.h,H,M.wall);
+  // floor drain
+  addBox(shell,P.drain.x-P.drain.s/2,P.drain.x+P.drain.s/2,P.drain.y-P.drain.s/2,P.drain.y+P.drain.s/2,0,0.003,M.steel,{cast:false});
+  for(let i=0;i<5;i++){ const x=P.drain.x-0.05+i*0.025; addBox(shell,x-0.006,x+0.006,P.drain.y-0.05,P.drain.y+0.05,0,0.004,M.black,{cast:false}); }
+}
+// ---- door (grey steel) on front wall; leaf rotates
+const doorPivot = new THREE.Group(); scene.add(doorPivot);
+{
+  const f=0.05, x0=P.door.x0, x1=P.door.x1, h=P.door.h;
+  addBox(shell,x0,x0+f,D-0.06,D+0.02,0,h+f,M.door); addBox(shell,x1-f,x1,D-0.06,D+0.02,0,h+f,M.door); addBox(shell,x0,x1,D-0.06,D+0.02,h,h+f,M.door);
+  doorPivot.position.copy(T([x0+f, D-0.02, 0]));
+  const leafW = x1-x0-2*f;
+  const leaf = new THREE.Mesh(new THREE.BoxGeometry(leafW,h-0.01,0.045), M.door); leaf.position.set(leafW/2,(h-0.01)/2,0); leaf.castShadow=true; doorPivot.add(leaf);
+  const hx = leafW-0.08;
+  const rose = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.02,16), M.steel); rose.rotation.x=Math.PI/2; rose.position.set(hx,1.05,-0.035); doorPivot.add(rose);
+  const lever = new THREE.Mesh(new THREE.BoxGeometry(0.13,0.02,0.02), M.steel); lever.position.set(hx-0.06,1.05,-0.06); doorPivot.add(lever);
+  // switch
+  addBox(shell,P.sw.x-0.04,P.sw.x+0.04,D-0.012,D,P.sw.z-0.04,P.sw.z+0.04,M.lam,{cast:false});
+}
+// Closed = 0. Open outward (into the corridor, +room y) = −π/2. The door is closed unless a walk is in progress.
+function setDoorOpen(open){
+  doorPivot.rotation.y = open ? -Math.PI/2 : 0;
+}
+setDoorOpen(false);
+
+// short stretch of corridor outside the door, so a walk can start in the hallway
+{
+  const y0=D, y1=D+2.4, x0=-0.15, x1=1.55, wt=0.12;
+  addBox(shell,x0,x1,y0,y1, -0.02,0, M.floor, {cast:false});
+  addBox(shell,x0-wt,x0,y0,y1, 0,H, M.wall);
+  addBox(shell,x1,x1+wt,y0,y1, 0,H, M.wall);
+  addBox(shell,x0-wt,x1+wt,y1,y1+wt, 0,H, M.wall);
+  addBox(shell,x0,x1,y0,y1, H-0.02,H, M.ceil, {cast:false});
+  // skirting in the corridor
+  addBox(shell,x0,x0+0.06,y0,y1,0,0.08,M.skirt,{cast:false});
+  addBox(shell,x1-0.06,x1,y0,y1,0,0.08,M.skirt,{cast:false});
+}
+
+// ---- light (LED batten) + lighting
+{
+  const l=P.light; addBox(ceilingGroup,l.x-0.035,l.x+0.035,l.y0,l.y1,H-0.05,H,M.led,{cast:false});
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8a86, 0.9); scene.add(hemi); scene.add(new THREE.AmbientLight(0xffffff,0.45));
+  const pl = new THREE.PointLight(0xfff3e3, 9, 0, 1.6); pl.position.copy(T([l.x,(l.y0+l.y1)/2,H-0.12])); pl.castShadow=true; pl.shadow.mapSize.set(2048,2048); pl.shadow.bias=-0.0008; pl.shadow.radius=4; scene.add(pl);
+  const pl2 = new THREE.PointLight(0xfff3e3, 3, 0, 1.6); pl2.position.copy(T([l.x,l.y0+0.2,H-0.15])); scene.add(pl2);
+  const pl3 = new THREE.PointLight(0xfff3e3, 3, 0, 1.6); pl3.position.copy(T([l.x,l.y1-0.2,H-0.15])); scene.add(pl3);
+}
+
+// ---- pipework
+const pipes = new THREE.Group(); scene.add(pipes);
+{
+  const s=P.sml, xw=W-s.off, r=s.r, zr=s.zRun;
+  // ceiling runs: three parallel SML pipes from room centre to the right wall (diagonal), then down
+  const dir = new THREE.Vector2(s.end[0]-xw, s.end[1]-s.yB).normalize();
+  const perp = new THREE.Vector2(-dir.y, dir.x);
+  const runs = [[s.yA,0.16,s.zA],[s.yB,0,s.zB],[s.yC,-0.16,null]];
+  runs.forEach(([yw,off,zj],i)=>{
+    const ex = s.end[0]+perp.x*off*1.2, ey = s.end[1]+perp.y*off*1.2;
+    const turnX = xw-0.25, turnY = yw + (ey-yw)*0.12;
+    const zrun = zr - i*0.0;
+    const pts = [[ex,ey,H+0.05],[ex,ey,zrun],[turnX,turnY,zrun],[xw,yw,zrun-0.12]];
+    if (zj!==null) { pts.push([xw,yw,zj]); pts.push([xw,s.yC-0.06,zj-0.08]); }
+    else { pts.push([xw,yw,0.14]); pts.push([xw-0.12,yw,0.0]); pts.push([xw-0.16,yw,-0.06]); }
+    addTube(pipes,pts,r,M.sml,0.16,M.clamp,0.45);
+  });
+  // floor collar at stack base
+  addCyl(pipes,[xw-0.14,s.yC,0],[xw-0.14,s.yC,0.04],0.085,M.steel);
+  // hangers for the ceiling runs
+  [0.35,0.75].forEach(t=>{ runs.forEach(([yw,off])=>{ const ex=s.end[0]+perp.x*off*1.2, ey=s.end[1]+perp.y*off*1.2; const x=xw-0.25+(ex-xw+0.25)*t, y=yw+(ey-yw)*t; addCyl(pipes,[x,y,zr+r],[x,y,H],0.006,M.steel); }); });
+
+  // white insulated heating/water manifold near back-right ceiling (5 pipes, labels, valves)
+  for (let i=0;i<5;i++){
+    const y = 0.38 + i*0.12, z = H-0.30 + (i%2)*0.04;
+    addTube(pipes,[[W-0.02,y,z],[W-1.25,y,z],[W-1.35,y,H+0.02]],0.05,M.whitePipe,0.12);
+    const lab = i%2 ? M.green : M.red; addCyl(pipes,[W-0.55,y,z],[W-0.62,y,z],0.052,lab);
+    addCyl(pipes,[W-0.85,y,z],[W-0.92,y,z],0.054,[M.red,M.blue,M.orange,M.blue,M.red][i]);
+    addBox(pipes,W-0.91,W-0.86,y-0.015,y+0.015,z-0.12,z-0.05,[M.red,M.blue,M.orange,M.blue,M.red][i]);
+  }
+  // grey insulated supply lines: along back beam, drops to the two washer taps and to the sink (left wall)
+  const zs = H-P.beamB.h-0.06;
+  addTube(pipes,[[W-1.30,0.50,H-0.30],[W-1.30,0.36,zs],[0.10,0.36,zs]],0.03,M.grey,0.1);
+  P.bDrops.forEach(x=>{ addTube(pipes,[[x,0.36,zs],[x,0.06,zs],[x,0.06,1.02]],0.025,M.grey,0.08); addCyl(pipes,[x,0.06,1.02],[x,0.06,0.98],0.015,M.steel); addCyl(pipes,[x,0.06,0.99],[x,0.12,0.99],0.012,M.steel); addBox(pipes,x-0.03,x+0.03,0.10,0.12,0.985,1.0,M.blue); });
+  const sk=P.sink, skMid=(sk.y0+sk.y1)/2;
+  [sk.y1-0.18, sk.y1-0.10].forEach((y,i)=>{ addTube(pipes,[[0.10,0.36,zs],[0.06,y,zs],[0.06,y,1.05]],0.024,M.grey,0.06); addCyl(pipes,[0.06,y,1.05],[0.13,y,1.05],0.012,M.steel); addBox(pipes,0.11,0.13,y-0.025,y+0.025,1.04,1.07,i?M.blue:M.red); });
+  // grey pipe along front wall, high
+  addCyl(pipes,[0,D-0.07,H-0.33],[W,D-0.07,H-0.33],0.035,M.grey);
+  // black PE waste pipe along back wall floor, siphons (washing machines)
+  addCyl(pipes,[0.08,0.06,0.07],[2.25,0.06,0.07],0.028,M.black);
+  P.siphons.forEach(x=>{ addCyl(pipes,[x,0.07,0.07],[x,0.07,0.38],0.03,M.black); addCyl(pipes,[x,0.07,0.38],[x,0.07,0.47],0.022,M.black); addCyl(pipes,[x-0.03,0.07,0.47],[x+0.03,0.07,0.47],0.014,M.steel); });
+  // sockets on back wall
+  P.sockets.forEach(x=>addBox(pipes,x-0.04,x+0.04,0,0.035,1.0,1.08,M.lam));
+  // utility sink (grey) on left wall; measured back edge 0.95 m, 70 cm bowl, trap at the door-side end
+  addBox(pipes,0,sk.d,sk.y0,sk.y1,sk.rim-0.03,sk.rim,M.sink);
+  addBox(pipes,0.01,sk.d-0.02,sk.y0+0.03,sk.y1-0.03,sk.rim-0.28,sk.rim-0.03,M.sink);
+  // Fat PE siphon under the door-side end of the sink, almost to the floor, then the waste
+  // runs along the left-wall skirting toward the back wall, past the sink, and turns at the back-left corner.
+  const trapY = sk.y1-0.08;
+  addCyl(pipes,[0.16,trapY,sk.rim-0.28],[0.16,trapY,0.22],0.028,M.black);
+  addCyl(pipes,[0.16,trapY,0.22],[0.16,trapY,0.10],0.035,M.black); // bottle/P-trap body
+  addTube(pipes,[[0.16,trapY,0.12],[0.08,trapY,0.07],[0.08,0.06,0.07]],0.025,M.black,0.05);
+  addBox(pipes,0,0.05,sk.y0+0.05,sk.y0+0.10,sk.rim-0.20,sk.rim-0.02,M.steel);
+  addBox(pipes,0,0.05,sk.y1-0.10,sk.y1-0.05,sk.rim-0.20,sk.rim-0.02,M.steel);
+}
+
+// ---- laundry machines (toggle)
+const machines = new THREE.Group(); scene.add(machines);
+function washer(parent, x0, x1, yb, kind) {
+  const g=new THREE.Group(); parent.add(g);
+  addBox(g,x0,x1,yb,yb+P.wDepth,0.02,P.wH,M.washer);
+  addBox(g,x0+0.01,x1-0.01,yb+P.wDepth-0.005,yb+P.wDepth+0.004,0.73,0.84,M.washer);
+  const cx=(x0+x1)/2, yf=yb+P.wDepth;
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(0.2,0.025,14,40),M.steel); ring.position.copy(T([cx,yf+0.02,0.46])); g.add(ring);
+  const gl=new THREE.Mesh(new THREE.CircleGeometry(0.18,40),M.glass); gl.position.copy(T([cx,yf+0.025,0.46])); g.add(gl);
+  addBox(g,x1-0.22,x1-0.06,yf,yf+0.01,0.77,0.81,M.black,{cast:false});
+  addBox(g,x0+0.04,x0+0.22,yf,yf+0.008,0.76,0.82,M.lamEdge,{cast:false});
+  addBox(g,x0+0.42,x1-0.04,yf,yf+0.006,0.06,0.18,M.lamEdge,{cast:false});
+  return g;
+}
+{
+  P.washers.forEach(([x0,x1])=>washer(machines,x0,x1,0.04));
+  // hoses
+  P.washers.forEach(([x0,x1],i)=>{ addTube(machines,[[P.bDrops[i],0.12,0.99],[P.bDrops[i]+0.05,0.12,0.88],[x0+0.12,0.03,0.80]],0.008,M.grey,0.05); });
+  const w=P.worktop; addBox(machines,w.x0,w.x1,0,w.d,w.z-0.035,w.z,M.wood);
+  addBox(machines,w.x1-0.04,w.x1,w.d-0.05,w.d,0,w.z-0.035,M.wood);
+  addBox(machines,w.x0+0.02,w.x0+0.06,w.d-0.05,w.d,0,w.z-0.035,M.wood);
+  addBox(machines,w.x0+0.08,w.x1-0.08,0.08,0.50,0.06,0.56,M.fabric);
+  [w.x0+0.09,w.x1-0.09].forEach(x=>[0.09,0.49].forEach(y=>addCyl(machines,[x,y,0],[x,y,0.06],0.018,M.black)));
+  const c=P.wallCab; addBox(machines,c.x0,c.x1,0.0,c.d,c.z0,c.z1,M.lam);
+  addBox(machines,(c.x0+c.x1)/2-0.002,(c.x0+c.x1)/2+0.002,c.d,c.d+0.004,c.z0+0.01,c.z1-0.01,M.lamEdge,{cast:false});
+  [(c.x0+c.x1)/2-0.03,(c.x0+c.x1)/2+0.03].forEach(x=>addBox(machines,x-0.006,x+0.006,c.d,c.d+0.02,c.z0+0.05,c.z0+0.17,M.steel));
+}
+
+
+// ------------------------------------------------------------------
+// GYM / WORKSHOP FIT-OUT
+// Realism (door outward, sink + door approach + cupboard/unit access kept clear of equipment bodies;
+// 60 cm bike / 100 cm treadmill rear and 60 cm side clearances may share an aisle with a cupboard
+// door-swing, but must stay inside the room and clear of the sink and cupboard bodies):
+//   Professional L-shaped cupboards: bike + a standard 183×61 cm mat (mat along the back wall,
+//     to the right of the sink) fits; a 200×120 cm mat does not; a treadmill with the maker's
+//     200 cm runoff does not fit at all; a treadmill with a relaxed 100 cm behind it fits, but
+//     not together with a mat or a bike.
+//   8 custom / GURSKEN units: a bike, a treadmill (100 cm behind) or a mat each fit alone;
+//     bike + mat does not (the 8th unit occupies the back-right bay the mat would need).
+//   Empty room: bike + mat, treadmill + mat, and bike + treadmill + standard mat all fit
+//     (treadmill 100 cm behind). Official 200 cm behind only just fits in the empty room, alone
+//     or with a mat, and not with the cupboards.
+// ------------------------------------------------------------------
+const fitoutGrp = new THREE.Group(); scene.add(fitoutGrp);
+
+const GYM_OPTS = {
+  0: [
+    {id:'bike-mat',    label:'Bike + yoga mat'},
+    {id:'tm-mat',      label:'Treadmill + yoga mat (1.0 m behind)'},
+    {id:'bike-tm-mat', label:'Bike + treadmill + yoga mat (1.0 m behind)'},
+  ],
+  1: [
+    {id:'bike-mat',    label:'Bike + yoga mat'},
+    {id:'tm',          label:'Treadmill only (1.0 m behind)'},
+  ],
+  2: [
+    {id:'bike',        label:'Exercise bike'},
+    {id:'tm',          label:'Treadmill only (1.0 m behind)'},
+    {id:'mat',         label:'Yoga mat only'},
+  ],
+  3: [
+    {id:'bike',        label:'Exercise bike'},
+    {id:'tm',          label:'Treadmill only (1.0 m behind)'},
+    {id:'mat',         label:'Yoga mat only'},
+  ],
+};
+function gymOptsFor(sc){ return GYM_OPTS[sc] || GYM_OPTS[2]; }
+
+// Hand-placed layouts that passed the packer (metres, room coords). facing: N=toward back wall, S=toward door.
+const GYM_POS = {
+  // Re-packed against the measured shell (W=3.21, D=3.95, sink y 0.95–1.65, door out).
+  '0|bike-mat':    { bike:{x0:1.04,x1:1.64,y0:0.62,y1:2.12,facing:'N'}, mat:{x0:0.02,x1:1.85,y0:2.42,y1:3.03} },
+  '0|tm-mat':      { tm:{x0:1.04,x1:1.84,y0:1.04,y1:2.84,facing:'N'},   mat:{x0:2.48,x1:3.09,y0:0.02,y1:1.85} },
+  '0|bike-tm-mat': { bike:{x0:1.04,x1:1.64,y0:1.40,y1:2.90,facing:'N'}, tm:{x0:2.36,x1:3.16,y0:1.76,y1:3.56,facing:'N'}, mat:{x0:0.74,x1:2.57,y0:0.14,y1:0.75} },
+  '1|bike-mat':    { bike:{x0:1.02,x1:1.62,y0:1.37,y1:2.87,facing:'N'}, mat:{x0:0.72,x1:2.55,y0:0.12,y1:0.73} },
+  '1|tm':          { tm:{x0:1.02,x1:1.82,y0:1.02,y1:2.82,facing:'N'} },
+  '2|bike':        { bike:{x0:1.12,x1:1.72,y0:0.62,y1:2.12,facing:'N'} },
+  '2|tm':          { tm:{x0:1.12,x1:1.92,y0:1.02,y1:2.82,facing:'N'} },
+  '2|mat':         { mat:{x0:1.02,x1:1.63,y0:0.12,y1:1.95} },
+  '3|bike':        { bike:{x0:1.17,x1:1.77,y0:0.62,y1:2.12,facing:'N'} },
+  '3|tm':          { tm:{x0:1.17,x1:1.97,y0:1.02,y1:2.82,facing:'N'} },
+  '3|mat':         { mat:{x0:1.02,x1:1.63,y0:0.12,y1:1.95} },
+};
+
+function axisOf(o){ const alongY=(o.y1-o.y0)>(o.x1-o.x0); return alongY?'y':'x'; }
+function buildBike(parent, o){
+  const along=axisOf(o), L=along==='y'?(o.y1-o.y0):(o.x1-o.x0), Wv=along==='y'?(o.x1-o.x0):(o.y1-o.y0);
+  const cx=(o.x0+o.x1)/2, cy=(o.y0+o.y1)/2;
+  // parameter t=0 at the REAR (flywheel), t=1 at the handlebars
+  const tOf = (t)=>{
+    if(along==='y'){ const y = (o.facing==='N') ? o.y1-t*L : o.y0+t*L; return [cx,y]; }
+    const x = (o.facing==='W') ? o.x1-t*L : o.x0+t*L; return [x,cy];
+  };
+  const g=new THREE.Group(); parent.add(g);
+  // base rails
+  const railOff=Wv*0.32;
+  const drop=(px,py,ox,oy)=>{ if(along==='y') return [px+ox,py]; return [px,py+oy]; };
+  [[-1,0.12],[1,0.12],[-1,0.88],[1,0.88]].forEach(([s,t])=>{
+    const [x,y]=tOf(t); const [a,b]=drop(x,y,s*railOff,s*railOff);
+    addCyl(g,[a,b,0],[a,b,0.06],0.035,M.bikeBlk); addCyl(g,[a,b,0.06],[a,b,0.08],0.05,M.bikeBlk);
+  });
+  const [x0,y0]=tOf(0.08), [x1,y1]=tOf(0.95);
+  if(along==='y'){ addBox(g,cx-0.04,cx+0.04,Math.min(y0,y1),Math.max(y0,y1),0.10,0.16,M.bikeBlk); }
+  else { addBox(g,Math.min(x0,x1),Math.max(x0,x1),cy-0.04,cy+0.04,0.10,0.16,M.bikeBlk); }
+  // flywheel at rear
+  const [fx,fy]=tOf(0.12);
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.22,0.06,32),M.bikeBlk);
+  if(along==='y'){ wheel.rotation.z=Math.PI/2; } else { wheel.rotation.x=Math.PI/2; }
+  wheel.position.copy(T([fx,fy,0.28])); wheel.castShadow=true; g.add(wheel);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(0.22,0.018,8,32),M.bikeRed);
+  if(along==='y'){ rim.rotation.y=Math.PI/2; } else { rim.rotation.x=Math.PI/2; }
+  rim.position.copy(T([fx,fy,0.28])); g.add(rim);
+  // frame + seat + handlebars + screen
+  const [sx,sy]=tOf(0.55); addCyl(g,[sx,sy,0.14],[sx,sy,0.85],0.02,M.bikeBlk);
+  addBox(g,sx-0.08,sx+0.08,sy-0.10,sy+0.10,0.85,0.91,M.bikeBlk); // saddle
+  const [hx,hy]=tOf(0.88); addCyl(g,[sx,sy,0.55],[hx,hy,0.95],0.018,M.bikeBlk);
+  if(along==='y'){ addCyl(g,[hx-0.18,hy,0.97],[hx+0.18,hy,0.97],0.016,M.bikeBlk); }
+  else { addCyl(g,[hx,hy-0.18,0.97],[hx,hy+0.18,0.97],0.016,M.bikeBlk); }
+  const [tx,ty]=tOf(0.96); addCyl(g,[hx,hy,0.97],[tx,ty,1.18],0.014,M.bikeBlk);
+  const scr=new THREE.Mesh(new THREE.BoxGeometry(0.36,0.24,0.03),M.black);
+  scr.position.copy(T([tx,ty,1.22]));
+  if(along==='y') scr.rotation.x = (o.facing==='N'?1:-1)*0.15; else scr.rotation.z = (o.facing==='W'?-1:1)*0.15;
+  scr.castShadow=true; g.add(scr);
+  const glass=new THREE.Mesh(new THREE.PlaneGeometry(0.32,0.20),M.glass);
+  glass.position.copy(T([tx,ty,1.24]));
+  if(along==='y') glass.rotation.x = (o.facing==='N'?1:-1)*0.15; else glass.rotation.z = (o.facing==='W'?-1:1)*0.15;
+  g.add(glass);
+  // cranks / pedals
+  const [px,py]=tOf(0.38);
+  addCyl(g,[px,py,0.28],[px,py,0.28],0.03,M.steel);
+  if(along==='y'){ addBox(g,px-0.16,px-0.04,py-0.03,py+0.03,0.26,0.30,M.bikeBlk); addBox(g,px+0.04,px+0.16,py-0.03,py+0.03,0.26,0.30,M.bikeBlk); }
+  else { addBox(g,px-0.03,px+0.03,py-0.16,py-0.04,0.26,0.30,M.bikeBlk); addBox(g,px-0.03,px+0.03,py+0.04,py+0.16,0.26,0.30,M.bikeBlk); }
+}
+
+function buildTreadmill(parent, o){
+  const along=axisOf(o), L=along==='y'?(o.y1-o.y0):(o.x1-o.x0), Wv=along==='y'?(o.x1-o.x0):(o.y1-o.y0);
+  const cx=(o.x0+o.x1)/2, cy=(o.y0+o.y1)/2;
+  const tOf=(t)=>{
+    if(along==='y'){ const y=(o.facing==='N')?o.y0+t*L:o.y1-t*L; return [cx,y]; } // t=0 console, t=1 rear
+    const x=(o.facing==='W')?o.x0+t*L:o.x1-t*L; return [x,cy];
+  };
+  const g=new THREE.Group(); parent.add(g);
+  addBox(g,o.x0,o.x1,o.y0,o.y1,0.02,0.16,M.tmBlk);           // chassis
+  const inx=0.08, iny=0.08;
+  addBox(g,o.x0+inx,o.x1-inx,o.y0+iny,o.y1-iny,0.155,0.18,M.tmDeck); // belt
+  // side rails from mid to console
+  const railZ0=0.16, railZ1=0.95;
+  const side = (s)=>{ // s = -1 left, +1 right as seen facing the console
+    const [a0,b0]=tOf(0.08), [a1,b1]=tOf(0.70);
+    if(along==='y'){ const x=cx+s*(Wv/2-0.03); addCyl(g,[x,b0,0.90],[x,b1,0.90],0.016,M.steel); addCyl(g,[x,b0,0.16],[x,b0,0.90],0.016,M.steel); return {x,y:b0}; }
+    const y=cy+s*(Wv/2-0.03); addCyl(g,[a0,y,0.90],[a1,y,0.90],0.016,M.steel); addCyl(g,[a0,y,0.16],[a0,y,0.90],0.016,M.steel); return {x:a0,y};
+  };
+  const left=side(-1), right=side(1);
+  const [cx0,cy0]=tOf(0.0);
+  if(along==='y'){ addBox(g,cx-0.18,cx+0.18,cy0-0.04,cy0+0.04,0.16,1.10,M.tmBlk); }
+  else { addBox(g,cx0-0.04,cx0+0.04,cy-0.18,cy+0.18,0.16,1.10,M.tmBlk); }
+  const scr=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.22,0.04),M.black);
+  scr.position.copy(T([cx0,cy0,1.18])); scr.castShadow=true; g.add(scr);
+  // white towel over the left rail, hanging down the side
+  if(along==='y'){
+    addBox(g,left.x-0.04,left.x+0.04,left.y-0.04,left.y+0.18,0.90,0.93,M.towel);
+    addBox(g,left.x-0.02,left.x+0.02,left.y-0.02,left.y+0.16,0.55,0.90,M.towel);
+  } else {
+    addBox(g,left.x-0.04,left.x+0.18,left.y-0.04,left.y+0.04,0.90,0.93,M.towel);
+    addBox(g,left.x-0.02,left.x+0.16,left.y-0.02,left.y+0.02,0.55,0.90,M.towel);
+  }
+}
+
+function buildMat(parent, o){
+  addBox(parent,o.x0,o.x1,o.y0,o.y1,0.006,0.014,M.matBlue,{cast:false});
+  addBox(parent,o.x0+0.01,o.x1-0.01,o.y0+0.01,o.y1-0.01,0.014,0.016,M.matBlue,{cast:false});
+}
+
+function buildGym(){
+  const lay = GYM_POS[`${state.sc}|${state.gymSet}`];
+  if(!lay) return;
+  // rubber flooring over the whole floor
+  const rub=new THREE.Mesh(new THREE.PlaneGeometry(W-0.02,D-0.02), M.rubber);
+  rub.rotation.x=-Math.PI/2; rub.position.set(W/2,0.006,D/2); rub.receiveShadow=true; fitoutGrp.add(rub);
+  if(lay.mat)  buildMat(fitoutGrp, lay.mat);
+  if(lay.bike) buildBike(fitoutGrp, lay.bike);
+  if(lay.tm)   buildTreadmill(fitoutGrp, lay.tm);
+}
+
+function buildWorkshop(){
+  const {bench:b, chest:c}=workshopPieces(state.sc);
+  // bench top + legs + lower shelf
+  addBox(fitoutGrp,b.x0,b.x1,b.y0,b.y1,b.z-0.06,b.z,M.wood);
+  [[b.x0+0.06,b.y0+0.06],[b.x1-0.06,b.y0+0.06],[b.x0+0.06,b.y1-0.06],[b.x1-0.06,b.y1-0.06]].forEach(([x,y])=>{
+    addBox(fitoutGrp,x-0.04,x+0.04,y-0.04,y+0.04,0,b.z-0.06,M.wood);
+  });
+  addBox(fitoutGrp,b.x0+0.06,b.x1-0.06,b.y0+0.06,b.y1-0.06,0.18,0.22,M.wood);
+  // vice on the left front corner
+  const vx=b.x0+0.16, vy=b.y1-0.04;
+  addBox(fitoutGrp,vx-0.10,vx+0.10,vy-0.08,vy+0.10,b.z,b.z+0.08,M.steel);
+  addBox(fitoutGrp,vx-0.08,vx+0.00,vy-0.04,vy+0.08,b.z+0.08,b.z+0.16,M.steel);
+  addBox(fitoutGrp,vx+0.04,vx+0.09,vy-0.04,vy+0.08,b.z+0.08,b.z+0.16,M.steel);
+  addCyl(fitoutGrp,[vx+0.12,vy,b.z+0.12],[vx+0.22,vy,b.z+0.12],0.015,M.steel);
+  // pegboard on the back wall
+  addBox(fitoutGrp,b.x0+0.10,b.x1-0.10,0.00,0.03,1.10,1.95,M.peg,{cast:false});
+  for(let i=0;i<8;i++) for(let j=0;j<5;j++) addCyl(fitoutGrp,[b.x0+0.20+i*0.16,0.03,1.20+j*0.14],[b.x0+0.20+i*0.16,0.05,1.20+j*0.14],0.006,M.steel);
+  // a few tools
+  const tools=[[0.22,1.55,0.02,'hammer'],[0.42,1.70,0.02,'saw'],[0.62,1.55,0.01,'wrench'],[0.82,1.60,0.01,'wrench'],[1.02,1.50,0.015,'driver'],[1.14,1.50,0.015,'driver'],[1.26,1.50,0.015,'driver']];
+  tools.forEach(([dx,z,r,kind])=>{
+    const x=b.x0+0.10+dx;
+    if(kind==='hammer'){ addCyl(fitoutGrp,[x,0.05,z],[x,0.05,z+0.28],0.012,M.wood); addBox(fitoutGrp,x-0.05,x+0.05,0.04,0.07,z+0.24,z+0.32,M.steel); }
+    else if(kind==='saw'){ addBox(fitoutGrp,x-0.01,x+0.01,0.04,0.06,z,z+0.36,M.wood); addBox(fitoutGrp,x-0.01,x+0.01,0.06,0.08,z+0.06,z+0.36,M.steel); }
+    else { addCyl(fitoutGrp,[x,0.05,z],[x,0.05,z+0.24],r,M.steel); }
+  });
+  // cordless drill + a small wooden box being assembled, on the bench
+  addBox(fitoutGrp,b.x0+0.85,b.x0+1.15,b.y0+0.15,b.y0+0.45,b.z,b.z+0.18,M.wood);
+  addBox(fitoutGrp,b.x0+0.85,b.x0+0.88,b.y0+0.15,b.y0+0.45,b.z,b.z+0.18,M.wood);
+  addBox(fitoutGrp,b.x0+1.30,b.x0+1.50,b.y0+0.22,b.y0+0.38,b.z,b.z+0.08,M.bikeBlk);
+  addCyl(fitoutGrp,[b.x0+1.50,b.y0+0.30,b.z+0.05],[b.x0+1.62,b.y0+0.30,b.z+0.05],0.02,M.bikeBlk);
+  addBox(fitoutGrp,b.x0+1.32,b.x0+1.42,b.y0+0.24,b.y0+0.36,b.z+0.08,b.z+0.16,M.bikeRed);
+  // clamp-on task lamp
+  addCyl(fitoutGrp,[b.x1-0.15,b.y0+0.15,b.z],[b.x1-0.15,b.y0+0.15,b.z+0.45],0.012,M.stool);
+  addCyl(fitoutGrp,[b.x1-0.15,b.y0+0.15,b.z+0.45],[b.x1-0.35,b.y1-0.10,b.z+0.55],0.01,M.stool);
+  const lamp=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.07,0.08,16),M.steel);
+  lamp.position.copy(T([b.x1-0.35,b.y1-0.10,0.55+b.z])); fitoutGrp.add(lamp);
+  const bulb=new THREE.PointLight(0xfff0d0, 4, 3.0, 1.6); bulb.position.copy(T([b.x1-0.35,b.y1-0.15,0.50+b.z])); fitoutGrp.add(bulb);
+  // tool chest
+  addBox(fitoutGrp,c.x0,c.x1,c.y0,c.y1,0.04,c.z,M.bikeRed);
+  for(let i=0;i<4;i++){ const z=0.10+i*0.15; addBox(fitoutGrp,c.x0+0.02,c.x1-0.02,c.y1-0.01,c.y1+0.01,z,z+0.12,M.bikeRed); addBox(fitoutGrp,c.x0+0.16,c.x1-0.16,c.y1,c.y1+0.02,z+0.04,z+0.08,M.steel); }
+  [[c.x0+0.05,c.y0+0.05],[c.x1-0.05,c.y0+0.05],[c.x0+0.05,c.y1-0.05],[c.x1-0.05,c.y1-0.05]].forEach(([x,y])=>addCyl(fitoutGrp,[x,y,0],[x,y,0.04],0.03,M.black));
+  // stool in the work zone
+  const stx=(b.x0+b.x1)/2, sty=b.y1+0.28;
+  addCyl(fitoutGrp,[stx,sty,0],[stx,sty,0.04],0.16,M.stool);
+  addCyl(fitoutGrp,[stx,sty,0.04],[stx,sty,0.48],0.025,M.stool);
+  addCyl(fitoutGrp,[stx,sty,0.48],[stx,sty,0.54],0.16,M.stool);
+}
+
+function gymNote(){
+  const opt=(gymOptsFor(state.sc).find(o=>o.id===state.gymSet)||{}).label || state.gymSet;
+  const extra = state.sc===1
+    ? 'With the professional cupboards the open floor is about 2.2 × 3.3 m. A bike (150×60 cm, 60 cm behind and beside) plus a standard 183×61 cm mat still fit if the mat lies along the back wall, right of the sink. A treadmill with the maker’s 200 cm runoff does not fit; with a relaxed 1.0 m behind it, the treadmill fits alone but not with a mat or a bike. A 200×120 cm mat does not fit with the cupboards.'
+    : state.sc===0
+    ? 'The empty room can take a bike and a standard mat, a treadmill (1.0 m behind) and a mat, or all three (the mat then lies along the back wall). The maker’s 200 cm treadmill runoff now also fits here with a standard mat, but not once cupboards are in.'
+    : 'With all 8 wall units the leftover floor holds a bike, a treadmill (1.0 m behind) or a mat — but not a bike and a mat together, because the 8th unit occupies the back-right bay the mat would need.';
+  return `<b>Gym – ${opt}</b><br>Rubber flooring throughout. No people. ${extra}`;
+}
+function workshopNote(){
+  return `<b>Workshop</b><br>A 150 × 60 cm workbench, 90 cm high, stands on the back wall (right of the sink), with a vice, a pegboard of hand tools, a cordless drill and a small wooden box being assembled, a task lamp, a rolling tool chest in the back-right corner, and a stool. 80 cm is kept clear in front of the bench.`;
+}
+function laundryNote(){
+  return `<b>Laundry</b><br>Two 60 cm front-loading machines on the back wall, with a wooden worktop and hamper to their left and a small wall cabinet above. Space is kept clear in front of the machines for loading.`;
+}
+function profBoxes(){
+  const d=0.60,c=0.28,y0=1.05,xEnd=1.22;
+  return [
+    box('custom-built R', W-d,W, y0,D, 0,2.45),
+    box('custom-built F', xEnd,W, D-d,D, 0,2.45),
+    box('custom-built corner', W-d-c,W-d, D-d-c,D, 0,2.45),
+  ];
+}
+function option1Fits(fo){
+  // The L-shaped run is fixed. It "fits" if it does not overlap the chosen fit-out's solid bodies.
+  const cups=profBoxes();
+  const st={machines:fo==='laundry', doorIn:false, fitout:fo, sc:1};
+  const other=obstacles(st).filter(o=>o.kind==='solid' && !/^SML|^grey|^white|^LED|^beam|^door frame|^waste|^sink supply|^washer siphon|^washer tap|^socket/.test(o.name));
+  // Only test furniture-like solids from the fit-out itself (machines, bench, chest). Gym is on the floor and not in obstacles().
+  const foSolids=[];
+  if(fo==='laundry'){
+    P.washers.forEach((w,i)=>foSolids.push(box('washer '+(i+1), w[0],w[1], 0.04,0.04+P.wDepth, 0,P.wH)));
+    foSolids.push(box('worktop + hamper', P.worktop.x0,P.worktop.x1, 0,P.worktop.d, 0,P.worktop.z));
+    foSolids.push(box('wall cabinet', P.wallCab.x0,P.wallCab.x1, 0,P.wallCab.d, P.wallCab.z0,P.wallCab.z1));
+  }
+  if(fo==='workshop'){
+    const {bench:b,chest:c}=workshopPieces(1);
+    foSolids.push(box('workbench', b.x0,b.x1,b.y0,b.y1,0,b.z));
+    foSolids.push(box('tool chest', c.x0,c.x1,c.y0,c.y1,0,c.z));
+  }
+  if(fo==='gym'){
+    const lay=GYM_POS['1|'+(state.gymSet||'bike-mat')] || GYM_POS['1|bike-mat'] || {};
+    if(lay.bike) foSolids.push(box('bike', lay.bike.x0,lay.bike.x1,lay.bike.y0,lay.bike.y1,0,1.25));
+    if(lay.tm) foSolids.push(box('treadmill', lay.tm.x0,lay.tm.x1,lay.tm.y0,lay.tm.y1,0,1.20));
+    // mat is ~1.5 cm thick; ignore for cupboard clash
+  }
+  const hits=[];
+  cups.forEach(c=>foSolids.forEach(o=>{ if(hit(c,o)) hits.push(o.name); }));
+  return { ok:hits.length===0, reasons:[...new Set(hits)] };
+}
+
+// ---- scenario content
+const furniture = new THREE.Group(); scene.add(furniture);
+const zones = new THREE.Group(); scene.add(zones);
+function clear(g){ while(g.children.length){ const c=g.children.pop(); c.traverse(o=>{ if(o.geometry) o.geometry.dispose(); }); } }
+
+function buildCustom(){                                // Option 1: custom-built L-shaped cupboards
+  const d=0.60, h=2.45, pl=0.08, c=0.28, y0=1.05, xEnd=1.22, gap=0.004;
+  const g=furniture;
+  // right-wall run (encloses SML stack in first bays)
+  const yCornerR = D-d-c;
+  addBox(g,W-d,W,y0,yCornerR,0,pl,M.lamEdge); addBox(g,W-d+0.02,W,y0,yCornerR,pl,h,M.lam);
+  const nR=5, wR=(yCornerR-y0)/nR;
+  for(let i=0;i<nR;i++){ const a=y0+i*wR; addBox(g,W-d-0.019,W-d+0.02,a+gap,a+wR-gap,pl+0.005,h-0.005,M.lam); const hy = (i%2===0)? a+wR-0.05 : a+0.05; addBox(g,W-d-0.03,W-d-0.019,hy-0.006,hy+0.006,1.15,1.22,M.steel); }
+  // front-wall run
+  const xCornerF = W-d-c;
+  addBox(g,xEnd,xCornerF,D-d,D,0,pl,M.lamEdge); addBox(g,xEnd,xCornerF,D-d+0.02,D,pl,h,M.lam);
+  const nF=3, wF=(xCornerF-xEnd)/nF;
+  for(let i=0;i<nF;i++){ const a=xEnd+i*wF; addBox(g,a+gap,a+wF-gap,D-d-0.019,D-d+0.02,pl+0.005,h-0.005,M.lam); const hx=(i===1)? a+0.05 : a+wF-0.05; addBox(g,hx-0.006,hx+0.006,D-d-0.03,D-d-0.019,1.15,1.22,M.steel); }
+  // corner unit with 45° door
+  addBox(g,W-d,W,D-d-c,D,0,h,M.lam); addBox(g,W-d-c,W-d,D-d,D,0,h,M.lam);
+  const cd=new THREE.Mesh(new THREE.BoxGeometry(c*Math.SQRT2,h-pl-0.01,0.02),M.lam);
+  cd.position.copy(T([W-d-c/2,D-d-c/2,(h+pl)/2])); cd.rotation.y=Math.PI/4; cd.castShadow=true; g.add(cd);
+  // fill the 45° corner volume (triangular prism) so the chamfer reads as solid
+  const prism=new THREE.Mesh(new THREE.ExtrudeGeometry((()=>{const s=new THREE.Shape(); s.moveTo(W-d-c,-(D-d)); s.lineTo(W-d,-(D-d)); s.lineTo(W-d,-(D-d-c)); s.closePath(); return s;})(),{depth:h-0.02,bevelEnabled:false}),M.lam);
+  prism.rotation.x=-Math.PI/2; prism.position.y=0.01; g.add(prism);
+  return { doors: nR+nF+1, text:`Bespoke L-shaped run, ${h.toFixed(2)} m high × ${d.toFixed(2)} m deep: right wall ${(D-y0).toFixed(2)} m (from ${y0.toFixed(2)} m, boxing in the red drain stack), front wall ${(W-xEnd).toFixed(2)} m up to the light switch. ${nR} + 1 corner + ${nF} = ${nR+nF+1} doors, including a shared corner unit. Back wall and back-right corner left free for the washing machines.` };
+}
+
+function buildWardrobes(res){
+  const m=res.model;
+  res.shown.forEach((u,idx)=>{
+    const b=u.b; const g=new THREE.Group(); furniture.add(g);
+    if (m.custom){ // custom cabinet: white carcass on 4 cm feet, two doors; stacked = two units + spacers
+      const layers = m.stacked ? [[0, m.unitH],[m.unitH+STACK_EXTRA, 2*m.unitH+STACK_EXTRA]] : [[0, m.unitH]];
+      const feet = m.stacked ? STACK_EXTRA/2 : 0.0;
+      layers.forEach(([z0,z1],li)=>{
+        const zb = z0 + (m.stacked?feet:0);
+        if (m.stacked){ [[0.04,0.04],[0.04,-0.04],[-0.04,0.04],[-0.04,-0.04]].forEach(([fx,fy])=>{ const xx=fx>0?b.x0+fx:b.x1+fx, yy=fy>0?b.y0+fy:b.y1+fy; addBox(g,xx-0.02,xx+0.02,yy-0.02,yy+0.02,z0,zb,M.black); }); }
+        addBox(g,b.x0,b.x1,b.y0,b.y1,zb,z1,M.lam);
+        const L=u.wall, mid=(L==='R'||L==='L')?(b.y0+b.y1)/2:(b.x0+b.x1)/2, zc=zb+Math.min(1.0,(z1-zb)/2);
+        const hz0=Math.max(zb+0.05,zc-0.10), hz1=Math.min(z1-0.05,zc+0.10);
+        if (L==='R'){ addBox(g,b.x0-0.004,b.x0,mid-0.002,mid+0.002,zb+0.02,z1-0.02,M.black,{cast:false}); [mid-0.03,mid+0.03].forEach(y=>addBox(g,b.x0-0.02,b.x0,y-0.006,y+0.006,hz0,hz1,M.steel)); }
+        if (L==='L'){ addBox(g,b.x1,b.x1+0.004,mid-0.002,mid+0.002,zb+0.02,z1-0.02,M.black,{cast:false}); [mid-0.03,mid+0.03].forEach(y=>addBox(g,b.x1,b.x1+0.02,y-0.006,y+0.006,hz0,hz1,M.steel)); }
+        if (L==='F'){ addBox(g,mid-0.002,mid+0.002,b.y0-0.004,b.y0,zb+0.02,z1-0.02,M.black,{cast:false}); [mid-0.03,mid+0.03].forEach(x=>addBox(g,x-0.006,x+0.006,b.y0-0.02,b.y0,hz0,hz1,M.steel)); }
+        if (L==='B'){ addBox(g,mid-0.002,mid+0.002,b.y1,b.y1+0.004,zb+0.02,z1-0.02,M.black,{cast:false}); [mid-0.03,mid+0.03].forEach(x=>addBox(g,x-0.006,x+0.006,b.y1,b.y1+0.02,hz0,hz1,M.steel)); }
+      });
+    } else { // GURSKEN: open frame wardrobe (sides, top, shelf, rail, bottom), light beige-white
+      const t=0.018, mat=new THREE.MeshStandardMaterial({color:0xf1efe8,roughness:0.6});
+      const along = (u.wall==='R'||u.wall==='L') ? 'y' : 'x';
+      if (along==='y'){ addBox(g,b.x0,b.x1,b.y0,b.y0+t,0,b.z1,mat); addBox(g,b.x0,b.x1,b.y1-t,b.y1,0,b.z1,mat);
+        const back = u.wall==='R' ? [b.x1-0.006,b.x1] : [b.x0,b.x0+0.006]; addBox(g,back[0],back[1],b.y0,b.y1,0,b.z1,mat);
+        [b.z1-t,1.62,0.03].forEach(z=>addBox(g,b.x0,b.x1,b.y0+t,b.y1-t,z,z+t,mat));
+        addCyl(g,[(b.x0+b.x1)/2,b.y0+t,1.56],[(b.x0+b.x1)/2,b.y1-t,1.56],0.012,M.steel); }
+      else { addBox(g,b.x0,b.x0+t,b.y0,b.y1,0,b.z1,mat); addBox(g,b.x1-t,b.x1,b.y0,b.y1,0,b.z1,mat);
+        const back = u.wall==='F' ? [b.y1-0.006,b.y1] : [b.y0,b.y0+0.006]; addBox(g,b.x0,b.x1,back[0],back[1],0,b.z1,mat);
+        [b.z1-t,1.62,0.03].forEach(z=>addBox(g,b.x0+t,b.x1-t,b.y0,b.y1,z,z+t,mat));
+        addCyl(g,[b.x0+t,(b.y0+b.y1)/2,1.56],[b.x1-t,(b.y0+b.y1)/2,1.56],0.012,M.steel); }
+    }
+    // number label
+    const c=document.createElement('canvas'); c.width=64;c.height=64; const x=c.getContext('2d'); x.fillStyle='#1f5fbf'; x.beginPath(); x.arc(32,32,28,0,7); x.fill(); x.fillStyle='#fff'; x.font='bold 34px sans-serif'; x.textAlign='center'; x.textBaseline='middle'; x.fillText(String(idx+1),32,34);
+    const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false})); sp.scale.set(0.16,0.16,0.16); sp.position.copy(T([(b.x0+b.x1)/2,(b.y0+b.y1)/2,b.z1+0.12])); furniture.add(sp);
+  });
+}
+
+function buildZones(res){
+  const obs = obstacles(state);
+  obs.filter(o=>o.kind==='keep').forEach(o=>addBox(zones,o.x0,o.x1,o.y0,o.y1,0.005,Math.min(o.z1,0.02)+0.001,M.zoneKeep,{cast:false}));
+  if (res) res.shown.forEach(u=>addBox(zones,u.f.x0,u.f.x1,u.f.y0,u.f.y1,0.006,0.012,M.zoneFront,{cast:false}));
+}
+
+// ------------------------------------------------------------------
+// STATE / UI
+// ------------------------------------------------------------------
+const state = { sc:1, machines:false, doorIn:false, zones:false, fitout:'none', gymSet:'bike-mat' };
+let current = null;
+const fitCache = {};
+function modelFor(sc){ return sc===2 ? customModel() : MODELS[sc]; }
+function foMachines(fo){ return fo==='laundry'; }
+function fitFor(sc, fo){
+  fo = fo===undefined ? (state.fitout||'none') : fo;
+  const m=modelFor(sc);
+  const k=`${sc}-${fo}-${m.w}-${m.d}-${m.h}`;
+  if(!fitCache[k]) fitCache[k]=solve(m,{machines:foMachines(fo),doorIn:false,fitout:fo,sc});
+  return fitCache[k];
+}
+
+// ---- custom-unit maxima
+// REC  = largest unit at a practical 50 cm depth that still seats 8 in EVERY fit-out (incl. workshop)
+// REC_NO_WS = same, but ignoring the workshop (None / Laundry / Gym only)
+const DESIGN = { machines:true, doorIn:false, fitout:'laundry', sc:2 };
+const BOUNDS = { w:[20,200], d:[20,120], h:[30,295], hs:[15,145] };
+const FOS_ALL = ['none','laundry','gym','workshop'];
+const FOS_NO_WS = ['none','laundry','gym'];
+function feasibleFos(w,d,h,stacked,fos){
+  const m=customModel({w:w/100,d:d/100,h:h/100,stacked});
+  return fos.every(fo=>canFit(m,{machines:fo==='laundry',doorIn:false,fitout:fo,sc:2},8));
+}
+const feasibleCm = (w,d,h,stacked)=> feasibleFos(w,d,h,stacked,FOS_ALL);
+function maxCmFos(dim, c, fos){
+  const key = dim==='h' && c.stacked ? 'hs' : dim; let [lo,hi]=BOUNDS[key];
+  const f = v => feasibleFos(dim==='w'?v:c.w, dim==='d'?v:c.d, dim==='h'?v:c.h, c.stacked, fos);
+  if (!f(lo)) return null;
+  while (lo<hi){ const mid=Math.ceil((lo+hi)/2); if (f(mid)) lo=mid; else hi=mid-1; }
+  return lo;
+}
+function maxCm(dim, c){ return maxCmFos(dim, c, FOS_ALL); }
+const REC_DEPTH_CM = 50;       // recommended practical depth
+function recommendFor(fos){
+  // Search width at a full useful height (245 cm) so a unit that only fits under a low elbow
+  // is not preferred over a slightly narrower full-height wardrobe.
+  const d=REC_DEPTH_CM, hTarget=245;
+  const w=maxCmFos('w',{w:40,d,h:hTarget,stacked:false},fos);
+  if(w==null) return { w:null, d, h:null, hs:null, alt60:null, maxD:null };
+  const h=maxCmFos('h',{w,d,h:hTarget,stacked:false},fos);
+  const hs=maxCmFos('h',{w,d,h:50,stacked:true},fos);
+  const w60=maxCmFos('w',{w:40,d:60,h:hTarget,stacked:false},fos);
+  const h60=w60==null?null:maxCmFos('h',{w:w60,d:60,h:hTarget,stacked:false},fos);
+  const maxD=maxCmFos('d',{w,d:20,h,stacked:false},fos);
+  return { w, d, h, hs, alt60:w60==null?null:{w:w60,d:60,h:h60}, maxD };
+}
+function recommend(){ return recommendFor(FOS_ALL); }
+let REC=null, REC_NO_WS=null, curMax={};
+
+function rebuild(){
+  clear(furniture); clear(zones); clear(fitoutGrp);
+  state.machines = state.fitout==='laundry';
+  machines.visible = state.machines;
+  if (state.fitout==='gym') buildGym();
+  if (state.fitout==='workshop') buildWorkshop();
+  const info = document.getElementById('info');
+  let res=null;
+  const foLine = state.fitout==='gym' ? gymNote() : state.fitout==='workshop' ? workshopNote() : state.fitout==='laundry' ? laundryNote() : '';
+  if (state.sc===0){ info.innerHTML = `<b>Empty room</b><br>Floor 12.68 m², ceiling 2.95 m; width ${W.toFixed(2)} m (back wall), depth ${D.toFixed(2)} m (side walls), measured.`+(foLine?'<br><br>'+foLine:''); }
+  else if (state.sc===1){ const r=buildCustom(); info.innerHTML = `<b>Option 1 – custom-built cupboards</b><br>${r.text}<br>Laundry: ${state.fitout==='laundry'?'shown on the back wall (2 × 60 cm washers, worktop, wall unit)':'not installed – space kept free'}.`+(foLine?'<br><br>'+foLine:''); }
+  else {
+    res = fitFor(state.sc, state.fitout); buildWardrobes(res);
+    const m=res.model, n=res.shown.length, ok=n>=8;
+    const other = fitFor(state.sc, 'none').shown.length;
+    const head = m.custom
+      ? `<b>Custom unit</b> ${(m.w*100).toFixed(0)} W × ${(m.d*100).toFixed(0)} D × ${(m.unitH*100).toFixed(0)} H cm`+(m.stacked?` · stacked ×2 (slot ${(m.h*100).toFixed(0)} cm incl. 8 cm spacers/feet)`:'')+`<br>`
+      : `<b>${m.name}</b> ${(m.w*100).toFixed(1)} W × ${(m.d*100).toFixed(0)} D × ${(m.h*100).toFixed(1)} H cm<br>`;
+    info.innerHTML = head+
+      `<b class="${ok?'ok':'bad'}">${Math.min(n,8)} of 8 fit</b> with the ${state.fitout==='none'?'room empty of a fit-out':state.fitout} fit-out`+
+      (state.fitout!=='none'?` (${other} of 8 with no fit-out).`:' ')+
+      (res.maxFit>8?` Room for up to ${res.maxFit} along the walls.`:'')+
+      (ok?'':`<br>Limited by: ${res.reasons.slice(0,4).join('; ')}.`)+
+      (m.custom && REC ? `<br>Recommended max (8 identical units, every fit-out including the workshop): <b>${REC.w} W × ${REC.d} D × ${REC.h} H cm</b>; stacked: 2 × ${REC.hs} cm per unit. At full height the workshop is not the binding limit (the longer sink is). Without the workshop, a wider but shorter <b>68 W × 50 D × 184 H cm</b> unit also seats 8 by sitting under the right-wall drain elbows.` : '')+
+      `<br><span class="small">Rules: backs 2 cm off wall, 1 cm between units, ${(m.front*100)|0} cm free in front (${m.doors?'door swing':'access'}), no contact with pipes (incl. ceiling runs and elbows), sink, switch, drain, door approach${state.fitout==='laundry'?', machines + loading space':''}${state.fitout==='workshop'?', workbench + 80 cm access':''}. The door opens outward into the corridor.</span>`+
+      (foLine?'<br><br>'+foLine:'');
+  }
+  if (state.zones) buildZones(res);
+  drawPlan(res);
+  window.__state = { sc:state.sc, machines:state.fitout==='laundry', doorIn:false, fitout:state.fitout, gymSet:state.gymSet, custom:{w:Math.round(custom.w*100),d:Math.round(custom.d*100),h:Math.round(custom.h*100),stacked:custom.stacked}, err:document.getElementById('customErr').textContent, count: res? Math.min(res.shown.length,8) : null, max: res?res.maxFit:null, units: res? res.shown.map(u=>({wall:u.wall,x0:+u.b.x0.toFixed(3),x1:+u.b.x1.toFixed(3),y0:+u.b.y0.toFixed(3),y1:+u.b.y1.toFixed(3)})):null };
+}
+function fitTable(){
+  const cols=['none','laundry','gym','workshop'];
+  const labels={none:'None',laundry:'Laundry',gym:'Gym',workshop:'Workshop'};
+  let h='<table class="fit"><tr><th></th>';
+  cols.forEach(c=>h+=`<th>${labels[c]}</th>`);
+  h+='</tr>';
+  // Option 1: fixed L-shaped run, computed against each fit-out's solid geometry
+  h+='<tr><td>Option 1 · Custom-built</td>';
+  cols.forEach(fo=>{
+    const r=option1Fits(fo);
+    h+=`<td class="${r.ok?'ok':''}"><b class="${r.ok?'ok':'bad'}">${r.ok?'Fits':'Blocked'}</b><br><span class="small">9-door L-run</span></td>`;
+  });
+  h+='</tr>';
+  [2,3].forEach(sc=>{
+    const nm = sc===2 ? `Custom ${Math.round(custom.w*100)}×${Math.round(custom.d*100)}×${Math.round(custom.h*100)}${custom.stacked?' ×2':''}` : (MODELS[sc].name||'');
+    h+=`<tr><td>${nm}</td>`;
+    cols.forEach(fo=>{
+      const r=fitFor(sc,fo);
+      h+=`<td>${Math.min(r.shown.length,8)}/8 <span class="small">(max ${r.maxFit})</span></td>`;
+    });
+    h+='</tr>';
+  });
+  h+=`</table><div class="small">Door opens outward into the corridor (closed by default).</div>`;
+  h+=`<div class="small" style="margin-top:6px"><b>Gym, with this storage:</b> custom-built cupboards — bike + standard mat, or a treadmill alone (1.0 m behind). 8 off-the-shelf or custom-size units — bike or treadmill or mat, not two of them. Empty room — bike + treadmill + standard mat (1.0 m behind); the maker’s 200 cm runoff now also fits in the empty room with a standard mat. A 200×120 cm mat and the 200 cm runoff do not fit once cupboards are in.</div>`;
+  document.getElementById('fitTable').innerHTML=h;
+  window.__fits = {};
+  cols.forEach(fo=>{
+    const r=option1Fits(fo);
+    window.__fits[`Option 1|${fo}`]={fit:r.ok?9:0, max:9, ok:r.ok, reasons:r.reasons};
+  });
+  [2,3].forEach(sc=>cols.forEach(fo=>{
+    const r=fitFor(sc,fo);
+    window.__fits[`${modelFor(sc).name}|${fo}`]={fit:Math.min(r.shown.length,8),max:r.maxFit,reasons:r.reasons};
+  }));
+}
+
+// ---- 2D plan inset
+function drawPlan(res){
+  const cv=document.getElementById('plan'), g=cv.getContext('2d'); const Wc=cv.width, Hc=cv.height;
+  g.clearRect(0,0,Wc,Hc); g.fillStyle='#fff'; g.fillRect(0,0,Wc,Hc);
+  const pad=70, sc=Math.min((Wc-2*pad)/W,(Hc-2*pad-30)/D);
+  // plan: back wall at top, door (front) at bottom, left wall on the left (as seen walking in? no: drawn as seen from above with back wall up)
+  const X=x=>pad+x*sc, Y=y=>pad+20+y*sc;
+  const rect=(x0,x1,y0,y1,fill,stroke)=>{ g.fillStyle=fill; g.fillRect(X(x0),Y(y0),(x1-x0)*sc,(y1-y0)*sc); if(stroke){g.strokeStyle=stroke; g.lineWidth=1; g.strokeRect(X(x0),Y(y0),(x1-x0)*sc,(y1-y0)*sc);} };
+  g.font='bold 22px sans-serif'; g.fillStyle='#222'; g.textAlign='left'; g.fillText('Plan (from above)',12,30);
+  rect(0,W,0,D,'#e9e8e4','#333'); g.lineWidth=6; g.strokeStyle='#444'; g.strokeRect(X(0),Y(0),W*sc,D*sc);
+  // door gap + swing
+  g.fillStyle='#fff'; g.fillRect(X(P.door.x0+0.05),Y(D)-4,(P.door.x1-P.door.x0-0.1)*sc,8);
+  g.strokeStyle='#777'; g.lineWidth=2; g.beginPath();
+  const hx=X(P.door.x0+0.05), hy=Y(D), rr=(P.door.x1-P.door.x0-0.1)*sc;
+  // outward swing into the corridor (down the page). The leaf itself is drawn closed on the wall.
+  g.setLineDash([4,3]); g.arc(hx,hy,rr,0,Math.PI/2); g.stroke(); g.setLineDash([]);
+  g.beginPath(); g.moveTo(hx,hy); g.lineTo(hx+rr,hy); g.stroke(); // closed leaf
+
+  // fixtures
+  rect(P.drain.x-0.08,P.drain.x+0.08,P.drain.y-0.08,P.drain.y+0.08,'#555');
+  rect(0,P.sink.d,P.sink.y0,P.sink.y1,'#8c8f92','#333');
+  rect(0,2.25,0,0.06,'#111'); rect(0,0.08,0,P.sink.y1,'#111'); P.siphons.forEach(x=>rect(x-0.04,x+0.04,0,0.1,'#111'));
+  // measured 0.95 m from back wall to the sink's back edge; 70 cm bowl (door-side edge 1.65 m)
+  g.strokeStyle='#1a6d3a'; g.fillStyle='#1a6d3a'; g.lineWidth=1.5; g.font='15px sans-serif'; g.textAlign='center';
+  g.beginPath(); g.moveTo(X(0)+16,Y(0)); g.lineTo(X(0)+16,Y(P.sink.y0)); g.stroke();
+  g.save(); g.translate(X(0)+30,Y(P.sink.y0/2)); g.rotate(-Math.PI/2); g.fillText(`${P.sink.y0.toFixed(2)} m`,0,0); g.restore();
+  g.strokeStyle='#1a6d3a'; g.beginPath(); g.moveTo(X(0)+16,Y(P.sink.y1)); g.lineTo(X(0)+28,Y(P.sink.y1)); g.stroke();
+  g.font='13px sans-serif'; g.save(); g.translate(X(0)+42,Y((P.sink.y0+P.sink.y1)/2)); g.rotate(-Math.PI/2); g.fillText(`sink ${Math.round((P.sink.y1-P.sink.y0)*100)} cm`,0,0); g.restore();
+  P.bDrops.forEach(x=>rect(x-0.03,x+0.03,0,0.08,'#9aa'));
+  [P.sml.yA,P.sml.yB,P.sml.yC].forEach((y,i)=>{ g.fillStyle='#8a2c22'; g.beginPath(); g.arc(X(W-P.sml.off),Y(y),P.sml.r*sc+1,0,7); g.fill(); });
+  g.strokeStyle='#8a2c22'; g.lineWidth=P.sml.r*2*sc*0.7; g.setLineDash([6,4]); g.beginPath(); g.moveTo(X(W-P.sml.off),Y(P.sml.yB)); g.lineTo(X(P.sml.end[0]),Y(P.sml.end[1])); g.stroke(); g.setLineDash([]);
+  rect(P.sw.x-0.03,P.sw.x+0.03,D-0.04,D,'#c00');
+  if (state.fitout==='laundry'){ P.washers.forEach(w=>rect(w[0],w[1],0.04,0.64,'#fafafa','#333')); rect(P.worktop.x0,P.worktop.x1,0,P.worktop.d,'#d9b88f','#7a5a35'); }
+  if (state.fitout==='gym'){
+    rect(0,W,0,D,'rgba(20,20,22,0.22)');
+    const lay=GYM_POS[`${state.sc}|${state.gymSet}`]||{};
+    if(lay.mat) rect(lay.mat.x0,lay.mat.x1,lay.mat.y0,lay.mat.y1,'#2a5fd6','#1a3a80');
+    if(lay.bike){ rect(lay.bike.x0,lay.bike.x1,lay.bike.y0,lay.bike.y1,'#222','#b41c2b'); g.fillStyle='#fff'; g.font='11px sans-serif'; g.textAlign='center'; g.fillText('bike',X((lay.bike.x0+lay.bike.x1)/2),Y((lay.bike.y0+lay.bike.y1)/2)+4); }
+    if(lay.tm){ rect(lay.tm.x0,lay.tm.x1,lay.tm.y0,lay.tm.y1,'#111','#555'); g.fillStyle='#fff'; g.font='11px sans-serif'; g.textAlign='center'; g.fillText('TM',X((lay.tm.x0+lay.tm.x1)/2),Y((lay.tm.y0+lay.tm.y1)/2)+4); }
+  }
+  if (state.fitout==='workshop'){
+    const {bench:b,chest:c}=workshopPieces(state.sc);
+    rect(b.x0,b.x1,b.y1,b.y1+0.80,'rgba(255,160,0,0.18)');
+    rect(b.x0,b.x1,b.y0,b.y1,'#b98c5a','#7a5a35');
+    rect(c.x0,c.x1,c.y0,c.y1,'#b41c2b','#7a1018');
+    g.fillStyle='#333'; g.font='11px sans-serif'; g.textAlign='center';
+    g.fillText('bench',X((b.x0+b.x1)/2),Y((b.y0+b.y1)/2)+4);
+  }
+  if (state.zones) obstacles(state).filter(o=>o.kind==='keep').forEach(o=>rect(o.x0,o.x1,o.y0,o.y1,'rgba(255,160,0,0.25)'));
+  // furniture
+  if (state.sc===1){ const d=0.6,c=0.28,y0=1.05,xE=1.22; g.fillStyle='rgba(120,150,200,0.55)'; g.strokeStyle='#335'; g.lineWidth=1.5; g.beginPath(); g.moveTo(X(W),Y(y0)); g.lineTo(X(W-d),Y(y0)); g.lineTo(X(W-d),Y(D-d-c)); g.lineTo(X(W-d-c),Y(D-d)); g.lineTo(X(xE),Y(D-d)); g.lineTo(X(xE),Y(D)); g.lineTo(X(W),Y(D)); g.closePath(); g.fill(); g.stroke(); }
+  if (res) res.shown.forEach((u,i)=>{ rect(u.f.x0,u.f.x1,u.f.y0,u.f.y1,'rgba(46,125,215,0.12)'); rect(u.b.x0,u.b.x1,u.b.y0,u.b.y1,'rgba(31,95,191,0.6)','#123'); g.fillStyle='#fff'; g.font='bold 16px sans-serif'; g.textAlign='center'; g.fillText(String(i+1),X((u.b.x0+u.b.x1)/2),Y((u.b.y0+u.b.y1)/2)+6); });
+  // dimensions
+  g.strokeStyle='#c22'; g.fillStyle='#c22'; g.lineWidth=1.5; g.font='18px sans-serif'; g.textAlign='center';
+  g.beginPath(); g.moveTo(X(0),Y(0)-30); g.lineTo(X(W),Y(0)-30); g.stroke(); g.fillText(`≈ ${W.toFixed(2)} m (back wall)`,X(W/2),Y(0)-36);
+  g.save(); g.translate(X(0)-34,Y(D/2)); g.rotate(-Math.PI/2); g.fillText(`≈ ${D.toFixed(2)} m`,0,0); g.restore();
+  g.beginPath(); g.moveTo(X(0)-28,Y(0)); g.lineTo(X(0)-28,Y(D)); g.stroke();
+  g.fillStyle='#333'; g.font='15px sans-serif';
+  g.fillText('BACK – plumbing wall',X(W/2),Y(0)+ (state.fitout==='laundry'||state.fitout==='workshop'?100:40));
+  g.fillText('FRONT – door',X(W/2)+40,Y(D)+30);
+  g.save(); g.translate(X(0)+ (state.sc===1?50:70),Y(D/2)); g.rotate(-Math.PI/2); g.fillText('LEFT – sink',0,0); g.restore();
+  g.save(); g.translate(X(W)-80,Y(0.45)); g.fillText('red stack',0,0); g.restore();
+  if (res && res.model.custom){ const m=res.model; g.font='bold 15px sans-serif'; g.fillStyle='#1f5fbf'; g.textAlign='left'; g.fillText(`Custom ${Math.round(m.w*100)}×${Math.round(m.d*100)}×${Math.round(m.unitH*100)} cm${m.stacked?' ×2 stacked':''}: ${Math.min(res.shown.length,8)} of 8`,12,Hc-34); }
+  g.font='14px sans-serif'; g.fillStyle='#555'; g.textAlign='left'; g.fillText(`Area 12.68 m² · H 2.95 m · stack ${P.sml.yC.toFixed(2)} m from back`,12,Hc-14);
+}
+
+// ---- cameras
+const presets = {
+  door:{ pos:[0.62,D-0.12,1.62], tgt:[1.9,0.6,1.05], fov:75 },
+  plan:{ pos:[W/2,D/2+0.01,8.2], tgt:[W/2,D/2,0], fov:40 },
+  bl:{ pos:[0.60,0.60,1.50], tgt:[W,D,1.25], fov:80 },
+  fr:{ pos:[2.30,3.20,1.65], tgt:[0.3,0.2,0.9], fov:80 },
+  br:{ pos:[2.45,0.95,1.60], tgt:[0.4,D,1.0], fov:80 },
+};
+
+// ------------------------------------------------------------------
+// SCRIPTED WALK-THROUGH (touch-friendly; no WASD / pointer lock)
+// Eye height 1.60 m, ~20 s, eased. Path is planned from the current
+// scenario's solid geometry and stays ≥ 0.25 m from every object box.
+// ------------------------------------------------------------------
+const EYE=1.60, WALK_CLEAR=0.25, WALK_DUR=20;
+const walk = { playing:false, t:0, duration:WALK_DUR, keys:[], path:[], samples:[], minClear:null };
+function stopWalk(restoreOrbit=true){
+  if(!walk.playing && !walk.keys.length) { setDoorOpen(false); return; }
+  walk.playing=false;
+  document.getElementById('hint').style.display='none';
+  setDoorOpen(false);
+  if(restoreOrbit){
+    const dir=new THREE.Vector3(); camera.getWorldDirection(dir);
+    controls.target.copy(camera.position).add(dir.multiplyScalar(1.6));
+    controls.enabled=true; controls.update();
+  }
+}
+function walkSolids(){
+  const boxes=[];
+  const st={machines:state.fitout==='laundry', doorIn:false, fitout:state.fitout, sc:state.sc};
+  obstacles(st).forEach(o=>{
+    if(o.kind && o.kind!=='solid') return;
+    if(o.z1 < 0.15 || o.z0 > 1.85) return;  // ignore floor pipes/mats and high ceiling runs (walk volume ~0.15–1.85 m)
+    if(o.name==='door frame') return;  // opening is a passage; jambs added below
+    boxes.push(o);
+  });
+  // door jambs only (the opening itself stays clear)
+  const f=0.05, x0=P.door.x0, x1=P.door.x1;
+  boxes.push(box('jamb L', x0,x0+f, D-0.08,D+0.04, 0,P.door.h+0.05));
+  boxes.push(box('jamb R', x1-f,x1, D-0.08,D+0.04, 0,P.door.h+0.05));
+  if(state.sc===1) profBoxes().forEach(b=>boxes.push(b));
+  if(state.sc===2 || state.sc===3){
+    try { fitFor(state.sc, state.fitout).shown.forEach(u=>boxes.push({name:'unit',x0:u.b.x0,x1:u.b.x1,y0:u.b.y0,y1:u.b.y1,z0:0,z1:u.b.z1||2})); } catch(e){}
+  }
+  if(state.fitout==='gym'){
+    const lay=GYM_POS[`${state.sc}|${state.gymSet}`]||{};
+    if(lay.bike) boxes.push(box('bike', lay.bike.x0,lay.bike.x1,lay.bike.y0,lay.bike.y1,0,1.25));
+    if(lay.tm) boxes.push(box('treadmill', lay.tm.x0,lay.tm.x1,lay.tm.y0,lay.tm.y1,0,1.20));
+  }
+  if(state.fitout==='workshop'){
+    const {bench:b,chest:c}=workshopPieces(state.sc);
+    const stx=(b.x0+b.x1)/2, sty=b.y1+0.28;
+    boxes.push(box('stool', stx-0.18,stx+0.18, sty-0.18,sty+0.18, 0,0.54));
+  }
+  return boxes;
+}
+function distToBox(px,py,b){
+  const dx=Math.max(b.x0-px, 0, px-b.x1);
+  const dy=Math.max(b.y0-py, 0, py-b.y1);
+  return Math.hypot(dx,dy);
+}
+function nearestSolid(px,py,boxes){
+  let best={name:null,dist:Infinity};
+  boxes.forEach(b=>{ const d=distToBox(px,py,b); if(d<best.dist) best={name:b.name,dist:d,box:b}; });
+  return best;
+}
+function inDoorOpening(x,y){
+  return x>P.door.x0+0.08 && x<P.door.x1-0.08 && y>D-0.35 && y<D+0.35;
+}
+function inBounds(x,y){
+  if(y>=D-0.02){ // corridor
+    return x>-0.05 && x<1.50 && y<D+2.3;
+  }
+  if(inDoorOpening(x,y)) return true;
+  return x>=0.22 && x<=W-0.22 && y>=0.22 && y<=D-0.04;
+}
+function isClear(x,y,boxes,rad=WALK_CLEAR){
+  if(!inBounds(x,y)) return false;
+  for(const b of boxes){
+    if(inDoorOpening(x,y) && /^jamb /.test(b.name)){
+      if(distToBox(x,y,b)<0.12) return false; // tighter only against the jamb while passing
+      continue;
+    }
+    if(distToBox(x,y,b)+1e-9<rad) return false;
+  }
+  return true;
+}
+function snapClear(p, boxes, step=0.08){
+  if(isClear(p.x,p.y,boxes)) return {x:p.x,y:p.y};
+  const s={x:Math.round(p.x/step)*step, y:Math.round(p.y/step)*step};
+  if(isClear(s.x,s.y,boxes)) return s;
+  for(const r of [step, step*2, step*3, step*4, 0.30, 0.42]){
+    for(let a=0;a<16;a++){
+      const q={x:+(s.x+Math.cos(a*Math.PI/8)*r).toFixed(3), y:+(s.y+Math.sin(a*Math.PI/8)*r).toFixed(3)};
+      if(isClear(q.x,q.y,boxes)) return q;
+    }
+  }
+  return null;
+}
+function segClear(a,b,boxes){
+  const n=Math.max(2,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/0.05));
+  for(let k=1;k<=n;k++){ const t=k/n; if(!isClear(a.x+(b.x-a.x)*t, a.y+(b.y-a.y)*t, boxes)) return false; }
+  return true;
+}
+function astar(start, goal, boxes, step=0.08){
+  const key=(x,y)=>Math.round(x/step)+','+Math.round(y/step);
+  const s=snapClear(start,boxes,step), g=snapClear(goal,boxes,step);
+  if(!s || !g) return null;
+  const open=[s], came={}, gScore={[key(s.x,s.y)]:0};
+  const h=(p)=>Math.hypot(p.x-g.x,p.y-g.y);
+  const fScore={[key(s.x,s.y)]:h(s)};
+  const dirs=[];
+  for(let a=0;a<12;a++) dirs.push({x:Math.cos(a*Math.PI/6)*step,y:Math.sin(a*Math.PI/6)*step});
+  let guard=0, found=null;
+  const inOpen=new Set([key(s.x,s.y)]);
+  while(open.length && guard++<8000){
+    open.sort((a,b)=>fScore[key(a.x,a.y)]-fScore[key(b.x,b.y)]);
+    const cur=open.shift(); inOpen.delete(key(cur.x,cur.y));
+    if(Math.hypot(cur.x-g.x,cur.y-g.y)<=step*1.01){ found=cur; came[key(g.x,g.y)]=came[key(cur.x,cur.y)]||cur; break; }
+    for(const d of dirs){
+      const n={x:+(cur.x+d.x).toFixed(3), y:+(cur.y+d.y).toFixed(3)};
+      if(!isClear(n.x,n.y,boxes)) continue;
+      const nk=key(n.x,n.y);
+      const ng=gScore[key(cur.x,cur.y)]+Math.hypot(d.x,d.y);
+      if(ng<(gScore[nk]??Infinity)){
+        came[nk]=cur; gScore[nk]=ng; fScore[nk]=ng+h(n);
+        if(!inOpen.has(nk)){ open.push(n); inOpen.add(nk); }
+      }
+    }
+  }
+  if(!found) return null;
+  const path=[goal.x===g.x&&goal.y===g.y?goal:{x:g.x,y:g.y}];
+  let c=found, ck=key(c.x,c.y), hops=0;
+  path.unshift({x:c.x,y:c.y});
+  while(ck!==key(s.x,s.y) && hops++<2000){
+    c=came[ck]; if(!c) break;
+    path.unshift({x:c.x,y:c.y});
+    ck=key(c.x,c.y);
+  }
+  if(segClear(start, path[0], boxes)) path[0]=start; // else keep snapped first cell
+  if(segClear(path[path.length-1], goal, boxes)) path[path.length-1]=goal;
+  // string-pull
+  const pulled=[path[0]];
+  let i=0;
+  while(i<path.length-1){
+    let j=path.length-1;
+    for(;j>i+1;j--){
+      const a=path[i], b=path[j];
+      if(segClear(a,b,boxes)) break;
+    }
+    pulled.push(path[j]); i=j;
+  }
+  return pulled;
+}
+function safePath(a,b,boxes){
+  return astar(a,b,boxes) || astar(a,b,boxes,0.05) || null;
+}
+function pickBackGoal(boxes, from){
+  // Furthest comfortable point toward the back, in a clear lane, with a path from `from`.
+  const cands=[];
+  for(let y=0.60; y<=2.80; y+=0.08){
+    for(let x=0.50; x<=2.40; x+=0.08){
+      if(isClear(x,y,boxes)) cands.push({x,y, score: (2.8-y)*4 - Math.abs(x-1.00)*0.8});
+    }
+  }
+  cands.sort((a,b)=>b.score-a.score);
+  for(const c of cands.slice(0,80)){
+    const p=safePath(from,c,boxes);
+    if(p) return {goal:c, path:p};
+  }
+  return null;
+}
+function smoothstep(t){ t=Math.min(1,Math.max(0,t)); return t*t*(3-2*t); }
+function lerp(a,b,t){ return a+(b-a)*t; }
+function samplePoly(poly, d){
+  // poly: [{x,y},...]; d in 0..1 along arc length
+  if(!poly || poly.length===0) return {x:0,y:0};
+  let len=0, seg=[];
+  for(let i=1;i<poly.length;i++){ const L=Math.hypot(poly[i].x-poly[i-1].x, poly[i].y-poly[i-1].y); seg.push(L); len+=L; }
+  if(len<1e-6) return poly[0];
+  let t=d*len;
+  for(let i=0;i<seg.length;i++){
+    if(t<=seg[i] || i===seg.length-1){ const u=seg[i]?t/seg[i]:0; return {x:lerp(poly[i].x,poly[i+1].x,u), y:lerp(poly[i].y,poly[i+1].y,u)}; }
+    t-=seg[i];
+  }
+  return poly[poly.length-1];
+}
+function planWalk(){
+  const boxes=walkSolids();
+  const doorX=(P.door.x0+P.door.x1)/2;
+  const start={x:doorX, y:D+1.15};
+  const inside={x:doorX, y:D-0.80};
+  // nudge start/inside into clearance
+  const nudge=(p)=>{
+    if(isClear(p.x,p.y,boxes)) return p;
+    for(const r of [0.05,0.10,0.16,0.22]){
+      for(let a=0;a<16;a++){ const q={x:p.x+Math.cos(a*Math.PI/8)*r, y:p.y+Math.sin(a*Math.PI/8)*r}; if(isClear(q.x,q.y,boxes)) return q; }
+    }
+    return p;
+  };
+  const S=nudge(start), I=nudge(inside);
+  // Cross the threshold at the door mid-line so the path stays ≥ 0.25 m from both jambs,
+  // then steer into the room (A*) only after the camera is fully inside.
+  const fixDoor=p=>{
+    if(isClear(p.x,p.y,boxes)) return p;
+    for(const x of [doorX,0.50,0.60,0.45,0.65,0.70,0.40,0.75]){
+      const q={x,y:p.y}; if(isClear(q.x,q.y,boxes)) return q;
+    }
+    return nudge(p);
+  };
+  const MO=fixDoor({x:doorX,y:D+0.20});
+  const MI=fixDoor({x:doorX,y:D-0.22});
+  const after=safePath(MI,I,boxes) || [MI,I];
+  const inPath=[S, MO, MI, ...after.filter(p=>!(p.x===MI.x && p.y===MI.y))];
+  const back=pickBackGoal(boxes, I) || {goal:I, path:[I]};
+  const blWant={x:presets.bl.pos[0], y:presets.bl.pos[1]};
+  const bl = isClear(blWant.x,blWant.y,boxes) ? blWant : nudge({x:0.70,y:0.70});
+  const toBl=safePath(back.goal, bl, boxes) || [back.goal];
+  // look targets
+  const lookIn={x:2.15, y:1.55, z:1.15};
+  const lookDoor={x:doorX, y:D-0.02, z:1.15};
+  const lookBl={x:presets.bl.tgt[0], y:presets.bl.tgt[1], z:presets.bl.tgt[2]};
+  // Build a timed script (~20 s)
+  // 0-1.2 hold outside; 1.2-4.5 walk in; 4.5-8 look around;
+  // 8-12.5 walk back; 12.5-14 turn to door (door closes); 14-17.2 look around;
+  // 17.2-20 ease to back-left view.
+  const keys=[];
+  const push=(t, pos, look, fov, door)=>{ keys.push({t, x:pos.x, y:pos.y, z:EYE, lx:look.x, ly:look.y, lz:look.z, fov, door}); };
+  push(0.0, S, {x:I.x,y:I.y-0.6,z:1.15}, 90, 1);
+  push(1.2, S, {x:I.x,y:I.y-0.6,z:1.15}, 90, 1);
+  // walk in along inPath
+  inPath.forEach((p,i)=>{ const d=inPath.length<=1?1:(i/(inPath.length-1)); push(1.2+d*3.3, p, {x:lookIn.x,y:lookIn.y,z:lookIn.z}, 90, 1); });
+  const insidePos=I;
+  // look around just inside: yaw left, centre, right, centre
+  const yaw=(base,deg,el=0)=>{
+    const r=deg*Math.PI/180, L=1.8;
+    const vx=base.x-insidePos.x, vy=base.y-insidePos.y, m=Math.hypot(vx,vy)||1;
+    const fx=vx/m, fy=vy/m, px=-fy, py=fx;
+    return {x:insidePos.x+(fx*Math.cos(r)+px*Math.sin(r))*L, y:insidePos.y+(fy*Math.cos(r)+py*Math.sin(r))*L, z:1.15+el};
+  };
+  const baseLook={x:lookIn.x,y:lookIn.y,z:lookIn.z};
+  push(4.6, insidePos, baseLook, 90, 1);
+  push(5.5, insidePos, yaw(baseLook,-38,0.05), 88, 1);
+  push(6.6, insidePos, yaw(baseLook, 50,0.0), 88, 1);
+  push(8.0, insidePos, baseLook, 88, 1);
+  // walk toward the back; look ahead along the path
+  back.path.forEach((p,i)=>{
+    const d=back.path.length<=1?1:(i/(back.path.length-1));
+    const nxt=back.path[Math.min(i+1,back.path.length-1)];
+    push(8.0+d*4.4, p, {x:nxt.x, y:nxt.y-0.4, z:1.15}, 88, 1);
+  });
+  const B=back.goal;
+  // turn to face the (now closing) door
+  push(12.6, B, {x:B.x, y:B.y-0.3, z:1.15}, 88, 1);
+  push(13.6, B, lookDoor, 88, 0.35);
+  push(14.2, B, lookDoor, 86, 0);
+  push(15.2, B, {x:lookDoor.x-0.7, y:lookDoor.y, z:1.20}, 86, 0);
+  push(16.3, B, {x:lookDoor.x+1.1, y:lookDoor.y, z:1.15}, 86, 0);
+  push(17.2, B, lookDoor, 86, 0);
+  // settle on the back-left corner view
+  toBl.forEach((p,i)=>{
+    const d=toBl.length<=1?1:(i/(toBl.length-1));
+    const look={x:lerp(lookDoor.x,lookBl.x,d), y:lerp(lookDoor.y,lookBl.y,d), z:lerp(lookDoor.z,lookBl.z,d)};
+    push(17.2+d*2.8, {x:p.x,y:p.y}, look, lerp(86, presets.bl.fov, d), 0);
+  });
+  keys[keys.length-1].z = presets.bl.pos[2];
+  keys.sort((a,b)=>a.t-b.t);
+  const duration=keys[keys.length-1].t;
+  // dense samples for clearance tests
+  const samples=[];
+  let minC={dist:Infinity, name:null, t:0, x:0, y:0};
+  for(let t=0;t<=duration+1e-9;t+=0.05){
+    const k=evalKeys(keys,t);
+    const near=nearestSolid(k.x,k.y,boxes);
+    samples.push({t:+t.toFixed(3), x:+k.x.toFixed(3), y:+k.y.toFixed(3), z:+k.z.toFixed(3), lx:k.lx, ly:k.ly, lz:k.lz, door:k.door, clear:+near.dist.toFixed(3), hit:near.name});
+    if(near.dist<minC.dist) minC={dist:near.dist, name:near.name, t, x:k.x, y:k.y};
+  }
+  return {keys, duration, boxes, samples, minClear:minC, start:S, inside:I, back:B, bl};
+}
+function evalKeys(keys,t){
+  if(t<=keys[0].t) return keys[0];
+  if(t>=keys[keys.length-1].t) return keys[keys.length-1];
+  let i=0; while(i<keys.length-1 && keys[i+1].t<t) i++;
+  const a=keys[i], b=keys[i+1];
+  const u=smoothstep((t-a.t)/Math.max(1e-6,b.t-a.t));
+  return {t, x:lerp(a.x,b.x,u), y:lerp(a.y,b.y,u), z:lerp(a.z,b.z,u),
+          lx:lerp(a.lx,b.lx,u), ly:lerp(a.ly,b.ly,u), lz:lerp(a.lz,b.lz,u),
+          fov:lerp(a.fov,b.fov,u), door:lerp(a.door,b.door,u)};
+}
+function applyWalkFrame(k){
+  camera.fov=k.fov; camera.updateProjectionMatrix();
+  camera.position.copy(T([k.x,k.y,k.z]));
+  camera.lookAt(T([k.lx,k.ly,k.lz]));
+  doorPivot.rotation.y = -k.door*Math.PI/2;
+  const on = document.getElementById('ceil').checked;
+  ceilingGroup.visible = on;
+}
+function startWalk(){
+  stopWalk(false);
+  controls.enabled=false;
+  const plan=planWalk();
+  walk.playing=true; walk.t=0; walk.duration=plan.duration; walk.keys=plan.keys;
+  walk.path=plan.keys; walk.samples=plan.samples; walk.minClear=plan.minClear;
+  walk.boxes=plan.boxes;
+  document.getElementById('hint').style.display='block';
+  applyWalkFrame(evalKeys(walk.keys,0));
+  return {duration:walk.duration, minClear:walk.minClear, nSamples:walk.samples.length};
+}
+function stepWalk(dt){
+  walk.t+=dt;
+  if(walk.t>=walk.duration){
+    const k=evalKeys(walk.keys, walk.duration);
+    applyWalkFrame(k);
+    walk.playing=false;
+    document.getElementById('hint').style.display='none';
+    setDoorOpen(false);
+    controls.target.copy(T([k.lx,k.ly,k.lz]));
+    controls.enabled=true; controls.update();
+    return;
+  }
+  applyWalkFrame(evalKeys(walk.keys, walk.t));
+}
+function seekWalk(t){
+  if(!walk.keys.length) startWalk();
+  walk.playing=false;
+  controls.enabled=false;
+  walk.t=Math.max(0,Math.min(walk.duration,t));
+  const k=evalKeys(walk.keys, walk.t);
+  applyWalkFrame(k);
+  controls.target.copy(T([k.lx,k.ly,k.lz]));
+  renderer.render(scene,camera);
+  return k;
+}
+// Interrupt: tap or drag on the canvas returns to orbit (the same gesture can then orbit).
+canvas.addEventListener('pointerdown', ev=>{
+  if(!walk.playing) return;
+  if(ev.target!==canvas) return;
+  stopWalk(true);
+}, {capture:true});
+
+window.__walk = {
+  start:()=>startWalk(),
+  stop:()=>stopWalk(true),
+  seek:t=>seekWalk(t),
+  get:()=>({playing:walk.playing, t:walk.t, duration:walk.duration, minClear:walk.minClear, samples:walk.samples, nBoxes:(walk.boxes||[]).length}),
+  plan:()=>planWalk(),
+  solids:()=>walkSolids().map(b=>({name:b.name,x0:b.x0,x1:b.x1,y0:b.y0,y1:b.y1,z0:b.z0,z1:b.z1})),
+};
+
+function setCam(k){
+  stopWalk();
+  const p=presets[k]; camera.fov=p.fov; camera.updateProjectionMatrix();
+  camera.position.copy(T(p.pos)); controls.target.copy(T(p.tgt)); controls.update();
+  ceilingGroup.visible = (k==='plan') ? false : document.getElementById('ceil').checked;
+}
+
+
+// ---- wire UI
+document.querySelectorAll('input[name=sc]').forEach(r=>r.onchange=()=>{ stopWalk(); state.sc=+r.value; syncGymOptions(); fitTable(); rebuild(); });
+function syncGymOptions(){
+  const sel=document.getElementById('gymSet'); const opts=gymOptsFor(state.sc);
+  const keep = opts.some(o=>o.id===state.gymSet) ? state.gymSet : opts[0].id;
+  sel.innerHTML=opts.map(o=>`<option value="${o.id}">${o.label}</option>`).join('');
+  state.gymSet=keep; sel.value=keep;
+}
+function applyFitout(fo, gymSet){
+  state.fitout=fo||'none';
+  state.machines = state.fitout==='laundry';
+  document.querySelectorAll('input[name=fitout]').forEach(r=>r.checked=(r.value===state.fitout));
+  document.getElementById('gymBox').style.display = state.fitout==='gym'?'block':'none';
+  if(state.fitout==='gym'){ syncGymOptions(); if(gymSet && gymOptsFor(state.sc).some(o=>o.id===gymSet)){ state.gymSet=gymSet; document.getElementById('gymSet').value=gymSet; } }
+  fitTable();
+}
+document.querySelectorAll('input[name=fitout]').forEach(r=>r.onchange=()=>{ stopWalk(); applyFitout(r.value); rebuild(); });
+document.getElementById('gymSet').onchange=e=>{ stopWalk(); state.gymSet=e.target.value; fitTable(); rebuild(); };
+document.getElementById('zones').onchange=e=>{ state.zones=e.target.checked; rebuild(); };
+document.getElementById('ceil').onchange=e=>{ ceilingGroup.visible=e.target.checked; };
+document.querySelectorAll('[data-cam]').forEach(b=>b.onclick=()=>setCam(b.dataset.cam));
+document.getElementById('walk').onclick=e=>{ e.preventDefault(); startWalk(); };
+
+// ---- custom unit inputs
+const inp = { w:document.getElementById('cw'), d:document.getElementById('cd'), h:document.getElementById('ch') };
+function curCm(){ return { w:Math.round(custom.w*100), d:Math.round(custom.d*100), h:Math.round(custom.h*100), stacked:custom.stacked }; }
+function refreshMaxLabels(){
+  const c=curCm(); curMax = { w:maxCm('w',c), d:maxCm('d',c), h:maxCm('h',c) };
+  ['w','d','h'].forEach(k=>{ inp[k].value=c[k]; inp[k].max = curMax[k] ?? ''; document.getElementById('c'+k+'Max').textContent = curMax[k]!=null ? `max ${curMax[k]}${k==='h'&&c.stacked?' per unit (stacked)':''}` : 'no fit'; });
+}
+function showErr(msg,info=false){ const e=document.getElementById('customErr'); e.textContent=msg; e.style.color=info?'#1a6d3a':'#b3261e'; e.style.display=msg?'block':'none'; }
+function tryCustom(dim, raw){            // returns true if accepted
+  const v = Math.round(Number(raw)); const c=curCm();
+  const min = dim==='h' ? (c.stacked?BOUNDS.hs[0]:BOUNDS.h[0]) : BOUNDS[dim][0];
+  if (!Number.isFinite(v) || v<min){ showErr(`${{w:'Width',d:'Depth',h:'Height'}[dim]} must be at least ${min} cm. Kept ${c[dim]} cm.`); inp[dim].value=c[dim]; return false; }
+  const trial={...c,[dim]:v};
+  if (!feasibleCm(trial.w,trial.d,trial.h,trial.stacked)){
+    const mx = maxCm(dim,c);
+    showErr(`${{w:'Width',d:'Depth',h:'Height'}[dim]} ${v} cm is over the maximum (${mx} cm${dim==='h'&&c.stacked?' per unit, stacked':''}) for 8 units with the other sizes as set. Kept ${c[dim]} cm.`);
+    inp[dim].value=c[dim]; return false;
+  }
+  showErr(''); custom[dim]=v/100; refreshMaxLabels(); fitTable(); rebuild(); return true;
+}
+['w','d','h'].forEach(k=>inp[k].addEventListener('change',e=>{ if(state.sc!==2){ state.sc=2; document.querySelector('input[name=sc][value="2"]').checked=true; } tryCustom(k,e.target.value); }));
+document.getElementById('stacked').onchange=e=>{ setStacked(e.target.checked); };
+function setStacked(on){
+  custom.stacked=on; document.getElementById('stacked').checked=on;
+  // switch to the stacked per-unit maximum (keeps width/depth)
+  const c=curCm(); const mx=maxCm('h',{...c,h:on?BOUNDS.hs[0]:BOUNDS.h[0]});
+  if (mx!=null) custom.h = mx/100;
+  showErr(on?`Stacked: height reset to the stacked per-unit maximum (${mx} cm).`:`Single layer: height reset to the maximum (${mx} cm).`, true);
+  refreshMaxLabels(); fitTable(); rebuild();
+}
+window.__tryCustom = (dim,val)=>{ const ok=tryCustom(dim,val); return { ok, err:document.getElementById('customErr').textContent, custom:curCm(), max:curMax }; };
+window.__maxima = ()=>({ REC, REC_NO_WS, curMax, custom:curCm(), W, D, H, SINK_BACK_EDGE, SINK_LEN, area:+(W*D).toFixed(2) });
+window.__explore = (d,h,stacked)=>({ d, h, wmax:maxCm('w',{w:40,d,h,stacked}) });
+
+// test hook for automated screenshots
+window.__set = (o)=>{
+  if(o.custom){ Object.assign(custom,{w:o.custom.w/100,d:o.custom.d/100,h:o.custom.h/100,stacked:!!o.custom.stacked}); document.getElementById('stacked').checked=custom.stacked; showErr(''); refreshMaxLabels(); fitTable(); }
+  if("sc" in o){ state.sc=o.sc; document.querySelector(`input[name=sc][value="${o.sc}"]`).checked=true; syncGymOptions(); }
+  if('fitout' in o || 'gymSet' in o){ applyFitout('fitout' in o?o.fitout:state.fitout, o.gymSet); }
+  else if('machines' in o){ applyFitout(o.machines?'laundry':(state.fitout==='laundry'?'none':state.fitout)); }
+  if('zones' in o){ state.zones=o.zones; document.getElementById('zones').checked=o.zones; }
+  rebuild();
+  if(o.cam) setCam(o.cam);
+  renderer.render(scene,camera);
+  return window.__state;
+};
+
+function resize(){ const w=innerWidth,h=innerHeight; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); }
+addEventListener('resize',resize); resize();
+REC = recommend(); REC_NO_WS = recommendFor(FOS_NO_WS); Object.assign(custom,{w:REC.w/100,d:REC.d/100,h:REC.h/100,stacked:false}); refreshMaxLabels();
+syncGymOptions(); fitTable(); rebuild(); setCam('door');
+const clock=new THREE.Clock();
+function loop(){
+  const dt=Math.min(clock.getDelta(),0.05);
+  if (walk.playing) stepWalk(dt);
+  else if (controls.enabled) controls.update();
+  renderer.render(scene,camera); requestAnimationFrame(loop);
+}
+loop();
+window.__ready = true;
+</script>
+</body>
+</html>
